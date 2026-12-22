@@ -70,10 +70,32 @@ background:rgba(255,248,231,.95);color:#3a2716;box-shadow:0 3px 0 #7a5510}
 #blankPick .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 #blankPick button{font:inherit;font-size:20px;padding:10px 0;border-radius:10px;border:2px solid #c9a24b;background:#f7e3ac;cursor:pointer}
 .hidden{display:none!important}
+.gameRow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;
+background:linear-gradient(145deg,#fdf3d8,#f3dfae);border:2px solid #c9a24b;border-radius:14px;
+padding:12px 14px;margin:10px 0;cursor:pointer;color:#3a2716;box-shadow:0 3px 0 #7a5510}
+.gameRow.yourTurn{outline:3px solid #7ba05b;background:linear-gradient(145deg,#f2f7df,#e3efc4)}
+.gameRow .grow{flex:1;min-width:0}
+.gameRow .who{font-size:20px;font-weight:700}
+.gameRow .meta{font-size:15px;opacity:.8}
+.gameRow .badge{font-size:15px;font-weight:700;color:#fff;background:#7ba05b;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.gameRow .badge.wait{background:#a97c46}
+.gameRow .badge.done{background:#8a7a5c}
+.forgetBtn{font:inherit;font-size:14px;background:none;border:0;color:#8a4b2a;cursor:pointer;padding:6px;text-decoration:underline}
+.homeBtn{font:inherit;font-size:16px;padding:8px 16px;border-radius:999px;border:2px solid #c9a24b;
+background:rgba(255,248,231,.95);color:#3a2716;cursor:pointer;box-shadow:0 2px 0 #7a5510}
+.homeBar{display:flex;justify-content:center;margin:4px 0 2px}
 </style></head><body>
 <h1>HIGHBROW</h1><p class="sub">Pete's word table — no adverts, ever</p>
 <div class="wrap">
-<div id="setup" class="card">
+<div id="home" class="card hidden">
+ <h2>My games</h2>
+ <p style="margin:0 0 6px;font-size:16px">Every game is saved at the table. Tap one to pick it up where you left off.</p>
+ <div id="gameList"></div>
+ <div style="height:8px"></div>
+ <button class="big" id="newGameBtn">New game</button>
+ <p style="text-align:center;margin:10px 0 0"><button class="forgetBtn" id="refreshGamesBtn" style="font-size:16px">Refresh list</button></p>
+</div>
+<div id="setup" class="card hidden">
  <h2 id="setupTitle">Start a game</h2>
  <div id="joinInfo"></div>
  <label>Your first name</label><input type="text" id="pname" maxlength="20" placeholder="e.g. Pete">
@@ -81,8 +103,10 @@ background:rgba(255,248,231,.95);color:#3a2716;box-shadow:0 3px 0 #7a5510}
  <label style="font-size:15px">…or use your own photo <input type="file" id="photoUp" accept="image/*"></label>
  <div style="height:12px"></div>
  <button class="big" id="goBtn">Create the game</button>
+ <p style="text-align:center;margin:10px 0 0"><button class="forgetBtn" id="setupHomeBtn" style="font-size:16px">← My games</button></p>
 </div>
 <div id="lobby" class="card hidden">
+ <div class="homeBar"><button class="homeBtn" data-home="1">⌂ My games</button></div>
  <h2>At the table</h2><div class="players" id="lobbyPlayers"></div>
  <label>Send this link to your friends</label>
  <div class="row"><input type="text" id="shareLink" readonly><button class="big" id="copyBtn" style="flex:0 0 110px">Copy</button></div>
@@ -91,6 +115,7 @@ background:rgba(255,248,231,.95);color:#3a2716;box-shadow:0 3px 0 #7a5510}
  <p id="lobbyHint" style="text-align:center"></p>
 </div>
 <div id="game" class="hidden">
+ <div class="homeBar"><button class="homeBtn" data-home="1">⌂ My games</button></div>
  <div class="players" id="players"></div>
  <div id="status"></div><div id="lastMove"></div>
  <div id="board"></div>
@@ -179,6 +204,19 @@ const AVIMG=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwU
 const $=id=>document.getElementById(id);
 const safeGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const safeSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const INDEX_KEY="highbrow-my-games";
+function loadIndex(){try{const a=JSON.parse(safeGet(INDEX_KEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
+function saveIndex(a){safeSet(INDEX_KEY,JSON.stringify(a))}
+function rememberRoom(code){if(!code)return;const a=loadIndex().filter(e=>e&&e.room!==code);
+ a.unshift({room:code,ts:Date.now()});saveIndex(a.slice(0,30))}
+function forgetRoom(code){saveIndex(loadIndex().filter(e=>e.room!==code));
+ try{localStorage.removeItem("highbrow-seat-"+code)}catch(e){}}
+function seatFor(code){try{return JSON.parse(safeGet("highbrow-seat-"+code)||"null")}catch(e){return null}}
+(function migrateSeats(){const a=loadIndex();const known=new Set(a.map(e=>e.room));let added=false;
+ try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+  if(k&&k.startsWith("highbrow-seat-")){const code=k.slice(14);
+   if(code&&!known.has(code)){a.push({room:code,ts:0});added=true}}}}catch(e){}
+ if(added)saveIndex(a)})();
 let sel={avatar:0},myPhoto=null,room=null,myId=null,S=null,isHost=false,busy=false;
 let placed=new Map(),selRack=-1,swapMode=false,swapSel=new Set(),rackOrder=[],lastMoveNo=-1,pendingBlank=null;
 AVIMG.forEach((src,i)=>{const b=document.createElement("button");
@@ -207,7 +245,7 @@ async function joinRoom(){
  const j=await api("/join?room="+encodeURIComponent(room),
   {name:myName(),avatar:sel.avatar,photo:myPhoto});
  myId=j.id;S=j.game;
- safeSet("highbrow-seat-"+room,JSON.stringify({id:myId,host:isHost}));
+ safeSet("highbrow-seat-"+room,JSON.stringify({id:myId,host:isHost}));rememberRoom(room);
  show();startPolling();}
 async function createGame(){$("goBtn").disabled=true;
  try{for(let t=0;t<5;t++){room=newRoomCode();
@@ -235,7 +273,7 @@ async function poll(){if(!room||busy)return;
   if(j.game){const changed=j.game.moveNo!==lastMoveNo||j.game.phase!==(S&&S.phase);
    S=j.game;if(changed&&S.moveNo!==lastMoveNo){placed.clear();selRack=-1;lastMoveNo=S.moveNo}
    render();}}catch(e){}}
-function show(){$("setup").classList.add("hidden");render()}
+function show(){$("setup").classList.add("hidden");$("home").classList.add("hidden");render()}
 function avatarImg(p){return p.photo||AVIMG[p.avatar]||AVIMG[0]}
 function chips(el){el.innerHTML=S.players.map((p,i)=>
  '<div class="pchip'+(S.phase==="play"&&S.turn===i?" turn":"")+'"><img src="'+avatarImg(p)+'">'+
@@ -321,15 +359,82 @@ $("againBtn").onclick=async()=>{const m=room.match(/^(.*?)(?:-(\d+))?$/);
  room=next;history.replaceState(null,"","#room="+room);
  placed.clear();lastMoveNo=-1;
  try{await joinRoom()}catch(e){alert(e.message)}};
+// ---- My games home screen ----
+let homeTimer=null;
+function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null}}
+function goHome(){stopPolling();room=null;S=null;myId=null;isHost=false;joinMode=false;
+ placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=-1;rackOrder=[];
+ try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+ $("setup").classList.add("hidden");$("lobby").classList.add("hidden");$("game").classList.add("hidden");
+ $("home").classList.remove("hidden");renderHome();
+ if(homeTimer)clearInterval(homeTimer);
+ homeTimer=setInterval(()=>{if(!$("home").classList.contains("hidden"))renderHome()},15000)}
+async function openRoom(code){if(homeTimer){clearInterval(homeTimer);homeTimer=null}
+ stopPolling();room=code;placed.clear();selRack=-1;swapMode=false;swapSel.clear();rackOrder=[];lastMoveNo=-1;
+ const seat=seatFor(code);
+ try{const j=await api("/state?room="+encodeURIComponent(code)+(seat?"&id="+seat.id:""));
+  if(j.game&&seat&&j.game.you>=0){myId=seat.id;isHost=!!seat.host;S=j.game;lastMoveNo=S.moveNo;
+   rememberRoom(code);history.replaceState(null,"","#room="+code);show();startPolling();return}
+  if(j.game){joinMode=true;myId=null;S=null;
+   $("home").classList.add("hidden");$("lobby").classList.add("hidden");$("game").classList.add("hidden");
+   $("setup").classList.remove("hidden");$("setupTitle").textContent="Join the game";
+   $("goBtn").textContent="Sit down at the table";$("goBtn").disabled=false;
+   $("joinInfo").innerHTML="<p>"+j.game.players.map(p=>esc(p.name)).join(", ")+
+    (j.game.players.length?" is":" are")+" at the table.</p>";
+   history.replaceState(null,"","#room="+code);return}
+  alert("That game is no longer at the table.");goHome();
+ }catch(e){alert("Sorry — the table didn't answer ("+e.message+").")}}
+async function renderHome(){const list=$("gameList");const entries=loadIndex();
+ if(!entries.length){list.innerHTML='<p style="font-size:17px">No games yet on this device. Start a new game, or tap a link a friend sends you — it will show up here.</p>';return}
+ list.innerHTML='<p style="font-size:16px;opacity:.75">Checking your tables…</p>';
+ const rows=await Promise.all(entries.map(async e=>{
+  const seat=seatFor(e.room);let g=null;
+  try{const j=await api("/state?room="+encodeURIComponent(e.room)+(seat?"&id="+seat.id:""));g=j.game}catch(err){}
+  return {code:e.room,ts:e.ts||0,g}}));
+ const rank=r=>!r.g?3:r.g.over?2:(r.g.phase==="play"&&r.g.turn===r.g.you&&r.g.you>=0)?0:1;
+ rows.sort((a,b)=>rank(a)-rank(b)||b.ts-a.ts);
+ list.innerHTML="";
+ rows.forEach(r=>{const g=r.g;const wrap=document.createElement("div");
+  if(!g){wrap.innerHTML='<div class="gameRow"><div class="grow"><div class="who">Game '+esc(r.code)+
+   '</div><div class="meta">No longer at the table</div></div></div>';
+   const f=document.createElement("button");f.className="forgetBtn";f.textContent="Forget this game";
+   f.onclick=()=>{if(confirm("Remove this game from your list?")){forgetRoom(r.code);renderHome()}};
+   wrap.appendChild(f);list.appendChild(wrap);return}
+  const others=g.players.filter((p,i)=>i!==g.you);
+  const who=others.length?("vs "+others.map(p=>p.name).join(", ")):"Waiting for friends";
+  const scores=g.players.map(p=>p.name+" "+p.score).join(" · ");
+  let badge,badgeCls="";
+  if(g.over){badge="Finished";badgeCls=" done"}
+  else if(g.phase==="lobby"){badge="At the table";badgeCls=" wait"}
+  else if(g.you>=0&&g.turn===g.you){badge="Your turn!"}
+  else{badge=(g.players[g.turn]?g.players[g.turn].name:"")+"'s turn";badgeCls=" wait"}
+  const meta=[scores,g.lastMove].filter(Boolean).join(" — ");
+  const btn=document.createElement("button");
+  btn.className="gameRow"+(badge==="Your turn!"?" yourTurn":"");
+  btn.innerHTML='<div class="grow"><div class="who">'+esc(who)+'</div><div class="meta">'+
+   esc(meta)+'</div></div><span class="badge'+badgeCls+'">'+esc(badge)+'</span>';
+  btn.onclick=()=>openRoom(r.code);
+  const f=document.createElement("button");f.className="forgetBtn";f.textContent="Forget this game";
+  f.onclick=()=>{if(confirm("Remove this game from your list on this device? The game itself stays saved at the table.")){forgetRoom(r.code);renderHome()}};
+  wrap.appendChild(btn);wrap.appendChild(f);list.appendChild(wrap)})}
+$("newGameBtn").onclick=()=>{if(homeTimer){clearInterval(homeTimer);homeTimer=null}
+ joinMode=false;room=null;myId=null;S=null;isHost=false;
+ $("home").classList.add("hidden");$("setup").classList.remove("hidden");
+ $("setupTitle").textContent="Start a game";$("goBtn").textContent="Create the game";
+ $("goBtn").disabled=false;$("joinInfo").innerHTML=""};
+$("refreshGamesBtn").onclick=()=>renderHome();
+$("setupHomeBtn").onclick=()=>goHome();
+document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>goHome());
 // boot: join link or reclaim seat
-(async()=>{const r=roomFromHash();if(!r)return;room=r;
+(async()=>{const r=roomFromHash();if(!r){goHome();return}room=r;
  const seat=JSON.parse(safeGet("highbrow-seat-"+r)||"null");
  try{const j=await api("/state?room="+encodeURIComponent(r)+(seat?"&id="+seat.id:""));
   if(j.game&&seat&&j.game.you>=0){myId=seat.id;isHost=!!seat.host;S=j.game;lastMoveNo=S.moveNo;
-   show();startPolling();return}
-  if(j.game){joinMode=true;$("setupTitle").textContent="Join the game";
+   rememberRoom(r);show();startPolling();return}
+  if(j.game){joinMode=true;$("setup").classList.remove("hidden");$("setupTitle").textContent="Join the game";
    $("goBtn").textContent="Sit down at the table";
    $("joinInfo").innerHTML="<p>"+j.game.players.map(p=>esc(p.name)).join(", ")+
     (j.game.players.length?" is":" are")+" at the table.</p>"}
- }catch(e){}})();
+  else goHome();
+ }catch(e){goHome()}})();
 </script></body></html>
