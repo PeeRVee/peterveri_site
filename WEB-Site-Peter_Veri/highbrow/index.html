@@ -84,6 +84,22 @@ padding:12px 14px;margin:10px 0;cursor:pointer;color:#3a2716;box-shadow:0 3px 0 
 .homeBtn{font:inherit;font-size:16px;padding:8px 16px;border-radius:999px;border:2px solid #c9a24b;
 background:rgba(255,248,231,.95);color:#3a2716;cursor:pointer;box-shadow:0 2px 0 #7a5510}
 .homeBar{display:flex;justify-content:center;margin:4px 0 2px}
+.presDot{width:12px;height:12px;border-radius:50%;flex:0 0 auto;background:#c94f30;
+box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 1px 2px rgba(0,0,0,.35)}
+.presDot.green{background:#4e9a3d}
+.presDot.yellow{background:#e3b505}
+#timerWrap{max-width:420px;margin:2px auto 4px;text-align:center}
+#timerText{font-size:17px;color:#f5d98b;min-height:22px}
+#timerBarOuter{height:8px;border-radius:99px;background:rgba(255,248,231,.25);overflow:hidden}
+#timerBar{height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#a8c686,#7ba05b);transition:width .5s linear}
+#timerWrap.warn #timerText{color:#ffb59d}
+#timerWrap.warn #timerBar{background:linear-gradient(90deg,#e07a5f,#c94f30);animation:timerPulse 1s infinite}
+@keyframes timerPulse{0%,100%{opacity:1}50%{opacity:.55}}
+.timerChoice{display:flex;gap:10px;align-items:flex-start;background:#fdf3d8;border:2px solid #c9a24b;
+border-radius:12px;padding:12px;margin-top:14px;cursor:pointer}
+.timerChoice input{width:24px;height:24px;margin-top:2px;flex:0 0 auto;accent-color:#7ba05b}
+.timerChoice .t{font-size:18px;font-weight:700}
+.timerChoice .d{font-size:15px;opacity:.8}
 </style></head><body>
 <h1>HIGHBROW</h1><p class="sub">Pete's word table — no adverts, ever</p>
 <div class="wrap">
@@ -101,6 +117,9 @@ background:rgba(255,248,231,.95);color:#3a2716;cursor:pointer;box-shadow:0 2px 0
  <label>Your first name</label><input type="text" id="pname" maxlength="20" placeholder="e.g. Pete">
  <label>Pick a face</label><div class="avatars" id="avatars"></div>
  <label style="font-size:15px">…or use your own photo <input type="file" id="photoUp" accept="image/*"></label>
+ <label class="timerChoice" id="timerChoice"><input type="checkbox" id="timerOn" checked>
+  <span><span class="t">2-minute turns</span><br>
+  <span class="d">Take longer than two minutes and your turn passes. Untick for a slow game played over days.</span></span></label>
  <div style="height:12px"></div>
  <button class="big" id="goBtn">Create the game</button>
  <p style="text-align:center;margin:10px 0 0"><button class="forgetBtn" id="setupHomeBtn" style="font-size:16px">← My games</button></p>
@@ -117,7 +136,10 @@ background:rgba(255,248,231,.95);color:#3a2716;cursor:pointer;box-shadow:0 2px 0
 <div id="game" class="hidden">
  <div class="homeBar"><button class="homeBtn" data-home="1">⌂ My games</button></div>
  <div class="players" id="players"></div>
- <div id="status"></div><div id="lastMove"></div>
+ <div id="status"></div>
+ <div id="timerWrap" class="hidden"><div id="timerText"></div>
+  <div id="timerBarOuter"><div id="timerBar"></div></div></div>
+ <div id="lastMove"></div>
  <div id="board"></div>
  <div id="preview"></div>
  <div id="rack"></div>
@@ -218,7 +240,7 @@ function seatFor(code){try{return JSON.parse(safeGet("highbrow-seat-"+code)||"nu
    if(code&&!known.has(code)){a.push({room:code,ts:0});added=true}}}}catch(e){}
  if(added)saveIndex(a)})();
 let sel={avatar:0},myPhoto=null,room=null,myId=null,S=null,isHost=false,busy=false;
-let placed=new Map(),selRack=-1,swapMode=false,swapSel=new Set(),rackOrder=[],lastMoveNo=-1,pendingBlank=null;
+let placed=new Map(),selRack=-1,swapMode=false,swapSel=new Set(),rackOrder=[],lastMoveNo=-1,pendingBlank=null,clockOffset=0;
 AVIMG.forEach((src,i)=>{const b=document.createElement("button");
  b.innerHTML='<img src="'+src+'">';if(i===0)b.classList.add("sel");
  b.onclick=()=>{sel.avatar=i;myPhoto=null;document.querySelectorAll("#avatars button").forEach(c=>c.classList.remove("sel"));b.classList.add("sel")};
@@ -238,7 +260,9 @@ function newRoomCode(){const a="abcdefghjkmnpqrstuvwxyz23456789";let s="";
  for(let i=0;i<6;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
 async function api(path,body){const r=await fetch(API+path,body?{method:"POST",
  headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
- const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j}
+ const j=await r.json().catch(()=>({}));
+ if(j.game&&j.game.serverNow)clockOffset=j.game.serverNow-Date.now();
+ if(!r.ok){const e=new Error(j.error||("HTTP "+r.status));e.game=j.game||null;throw e}return j}
 function myName(){const n=$("pname").value.trim()||"Player";safeSet("highbrow-name",n);return n}
 function shareURL(){return location.href.split("#")[0]+"#room="+room}
 async function joinRoom(){
@@ -251,7 +275,7 @@ async function createGame(){$("goBtn").disabled=true;
  try{for(let t=0;t<5;t++){room=newRoomCode();
    const st=await api("/state?room="+room);if(!st.game)break;room=null}
   if(!room)throw new Error("could not find a free table");
-  await api("/create?room="+room,{});isHost=true;
+  await api("/create?room="+room,{timerMins:$("timerOn").checked?2:0});isHost=true;
   history.replaceState(null,"","#room="+room);await joinRoom();
  }catch(e){alert("Sorry — the table didn't answer ("+e.message+").");$("goBtn").disabled=false}}
 async function joinGame(){$("goBtn").disabled=true;
@@ -265,28 +289,63 @@ $("startBtn").onclick=()=>act("start");
 async function act(action,extra={}){if(busy)return;busy=true;render();
  try{const j=await api("/act?room="+encodeURIComponent(room),{id:myId,action,...extra});
   S=j.game;placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=S.moveNo;
- }catch(e){alert(e.message)}busy=false;render()}
+ }catch(e){if(e.game){S=e.game;placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=S.moveNo}
+  alert(e.message)}busy=false;render()}
 let pollTimer=null;
+// Presence heartbeat: every seat key on this device + where we are now
+// (this room's code, or "mygames"). Drives Pete's green/yellow/red dots.
+async function heartbeat(){
+ const keys=new Set();
+ try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+  if(k&&k.startsWith("highbrow-seat-")){const seat=seatFor(k.slice(14));
+   if(seat&&seat.pubKey)keys.add(seat.pubKey)}}}catch(e){}
+ if(S&&S.you>=0&&S.players[S.you]&&S.players[S.you].pubKey)keys.add(S.players[S.you].pubKey);
+ if(!keys.size)return;
+ try{await api("/presence?room=__presence",{keys:[...keys],where:room||"mygames"})}catch(e){}}
+setInterval(heartbeat,5000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)heartbeat()});
 function startPolling(){if(pollTimer)return;pollTimer=setInterval(poll,2000)}
 async function poll(){if(!room||busy)return;
  try{const j=await api("/state?room="+encodeURIComponent(room)+(myId?"&id="+myId:""));
   if(j.game){const changed=j.game.moveNo!==lastMoveNo||j.game.phase!==(S&&S.phase);
    S=j.game;if(changed&&S.moveNo!==lastMoveNo){placed.clear();selRack=-1;lastMoveNo=S.moveNo}
    render();}}catch(e){}}
-function show(){$("setup").classList.add("hidden");$("home").classList.add("hidden");render()}
+function show(){$("setup").classList.add("hidden");$("home").classList.add("hidden");render();heartbeat()}
 function avatarImg(p){return p.photo||AVIMG[p.avatar]||AVIMG[0]}
 function chips(el){el.innerHTML=S.players.map((p,i)=>
  '<div class="pchip'+(S.phase==="play"&&S.turn===i?" turn":"")+'"><img src="'+avatarImg(p)+'">'+
  '<span>'+esc(p.name)+(p.resigned?" (resigned)":"")+'</span><span class="sc">'+p.score+'</span>'+
- '<span style="opacity:.65;font-size:13px">'+p.rackCount+' tiles</span></div>').join("")}
+ '<span style="opacity:.65;font-size:13px">'+p.rackCount+' tiles</span>'+
+ '<span class="presDot '+(p.presence||"red")+'" title="'+
+  (p.presence==="green"?"On this board now":p.presence==="yellow"?"In Highbrow, on another board":"Not in Highbrow right now")+
+  '"></span></div>').join("")}
 function myTurn(){return S&&S.phase==="play"&&S.turn===S.you&&!S.over}
+function updateTimer(){const w=$("timerWrap");if(!w)return;
+ const show=S&&S.phase==="play"&&!S.over&&S.timerMins&&S.turnDeadline;
+ w.classList.toggle("hidden",!show);if(!show)return;
+ const leftMs=S.turnDeadline-(Date.now()+clockOffset);
+ const left=Math.max(0,Math.ceil(leftMs/1000));
+ const mm=Math.floor(left/60),ss=String(left%60).padStart(2,"0");
+ const cur=S.players[S.turn];
+ $("timerText").textContent=(myTurn()?"Your time: ":((cur?cur.name:"")+"'s time: "))+mm+":"+ss+
+  (left<=30&&left>0?" — hurry!":"");
+ $("timerBar").style.width=Math.max(0,Math.min(100,leftMs/(S.timerMins*60000)*100))+"%";
+ w.classList.toggle("warn",left<=30);
+ if(leftMs<=0&&!busy)poll();}
+setInterval(updateTimer,500);
 function myRack(){const me=S.players[S.you];return me&&me.rack?me.rack:[]}
-function render(){if(!S)return;
+function rememberPubKey(){if(!S||!room||S.you<0)return;
+ const me=S.players[S.you];if(!me||!me.pubKey)return;
+ const seat=seatFor(room)||{};
+ if(seat.pubKey!==me.pubKey){seat.id=myId||seat.id;seat.host=isHost;seat.pubKey=me.pubKey;
+  safeSet("highbrow-seat-"+room,JSON.stringify(seat))}}
+function render(){if(!S)return;rememberPubKey();
  if(S.phase==="lobby"){$("lobby").classList.remove("hidden");$("game").classList.add("hidden");
   chips($("lobbyPlayers"));$("shareLink").value=shareURL();
   $("startBtn").disabled=!(isHost&&S.players.length>=2);
-  $("lobbyHint").textContent=isHost?(S.players.length<2?"Waiting for at least one friend to join…":"Everyone in? Start when ready.")
-   :"Waiting for the host to start…";return}
+  $("lobbyHint").textContent=(isHost?(S.players.length<2?"Waiting for at least one friend to join…":"Everyone in? Start when ready.")
+   :"Waiting for the host to start…")+
+   (S.timerMins?" 2-minute turns are on.":" No turn timer — take your time.");return}
  $("lobby").classList.add("hidden");$("game").classList.remove("hidden");
  chips($("players"));
  const cur=S.players[S.turn];
@@ -295,7 +354,7 @@ function render(){if(!S)return;
  $("lastMove").textContent=(S.lastMove||"")+"   ·   "+S.bagCount+" tiles in the bag";
  $("log").innerHTML=(S.log||[]).map(esc).join("<br>");
  $("againBtn").classList.toggle("hidden",!S.over);
- renderBoard();renderRack();renderPreview();
+ renderBoard();renderRack();renderPreview();updateTimer();
  const mine=myTurn();
  $("playBtn").disabled=!mine||!placed.size;
  $("recallBtn").disabled=!placed.size;
@@ -355,7 +414,7 @@ $("passBtn").onclick=()=>{if(confirm("Pass your turn?"))act("pass")};
 $("resignBtn").onclick=()=>{if(confirm("Resign from this game?"))act("resign")};
 $("againBtn").onclick=async()=>{const m=room.match(/^(.*?)(?:-(\d+))?$/);
  const next=m[1]+"-"+(m[2]?+m[2]+1:2);
- try{await api("/create?room="+next,{});isHost=true}catch(e){isHost=false}
+ try{await api("/create?room="+next,{timerMins:S&&S.timerMins?S.timerMins:0});isHost=true}catch(e){isHost=false}
  room=next;history.replaceState(null,"","#room="+room);
  placed.clear();lastMoveNo=-1;
  try{await joinRoom()}catch(e){alert(e.message)}};
@@ -366,18 +425,18 @@ function goHome(){stopPolling();room=null;S=null;myId=null;isHost=false;joinMode
  placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=-1;rackOrder=[];
  try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
  $("setup").classList.add("hidden");$("lobby").classList.add("hidden");$("game").classList.add("hidden");
- $("home").classList.remove("hidden");renderHome();
+ $("home").classList.remove("hidden");renderHome();heartbeat();
  if(homeTimer)clearInterval(homeTimer);
  homeTimer=setInterval(()=>{if(!$("home").classList.contains("hidden"))renderHome()},15000)}
 async function openRoom(code){if(homeTimer){clearInterval(homeTimer);homeTimer=null}
  stopPolling();room=code;placed.clear();selRack=-1;swapMode=false;swapSel.clear();rackOrder=[];lastMoveNo=-1;
  const seat=seatFor(code);
- try{const j=await api("/state?room="+encodeURIComponent(code)+(seat?"&id="+seat.id:""));
+ try{const j=await api("/state?room="+encodeURIComponent(code)+(seat?"&id="+seat.id:"")+"&presence=0");
   if(j.game&&seat&&j.game.you>=0){myId=seat.id;isHost=!!seat.host;S=j.game;lastMoveNo=S.moveNo;
    rememberRoom(code);history.replaceState(null,"","#room="+code);show();startPolling();return}
   if(j.game){joinMode=true;myId=null;S=null;
    $("home").classList.add("hidden");$("lobby").classList.add("hidden");$("game").classList.add("hidden");
-   $("setup").classList.remove("hidden");$("setupTitle").textContent="Join the game";
+   $("setup").classList.remove("hidden");$("setupTitle").textContent="Join the game";$("timerChoice").classList.add("hidden");
    $("goBtn").textContent="Sit down at the table";$("goBtn").disabled=false;
    $("joinInfo").innerHTML="<p>"+j.game.players.map(p=>esc(p.name)).join(", ")+
     (j.game.players.length?" is":" are")+" at the table.</p>";
@@ -389,7 +448,7 @@ async function renderHome(){const list=$("gameList");const entries=loadIndex();
  list.innerHTML='<p style="font-size:16px;opacity:.75">Checking your tables…</p>';
  const rows=await Promise.all(entries.map(async e=>{
   const seat=seatFor(e.room);let g=null;
-  try{const j=await api("/state?room="+encodeURIComponent(e.room)+(seat?"&id="+seat.id:""));g=j.game}catch(err){}
+  try{const j=await api("/state?room="+encodeURIComponent(e.room)+(seat?"&id="+seat.id:"")+"&presence=0");g=j.game}catch(err){}
   return {code:e.room,ts:e.ts||0,g}}));
  const rank=r=>!r.g?3:r.g.over?2:(r.g.phase==="play"&&r.g.turn===r.g.you&&r.g.you>=0)?0:1;
  rows.sort((a,b)=>rank(a)-rank(b)||b.ts-a.ts);
@@ -419,6 +478,7 @@ async function renderHome(){const list=$("gameList");const entries=loadIndex();
   wrap.appendChild(btn);wrap.appendChild(f);list.appendChild(wrap)})}
 $("newGameBtn").onclick=()=>{if(homeTimer){clearInterval(homeTimer);homeTimer=null}
  joinMode=false;room=null;myId=null;S=null;isHost=false;
+ $("timerChoice").classList.remove("hidden");
  $("home").classList.add("hidden");$("setup").classList.remove("hidden");
  $("setupTitle").textContent="Start a game";$("goBtn").textContent="Create the game";
  $("goBtn").disabled=false;$("joinInfo").innerHTML=""};
@@ -428,10 +488,10 @@ document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>goHome());
 // boot: join link or reclaim seat
 (async()=>{const r=roomFromHash();if(!r){goHome();return}room=r;
  const seat=JSON.parse(safeGet("highbrow-seat-"+r)||"null");
- try{const j=await api("/state?room="+encodeURIComponent(r)+(seat?"&id="+seat.id:""));
+ try{const j=await api("/state?room="+encodeURIComponent(r)+(seat?"&id="+seat.id:"")+"&presence=0");
   if(j.game&&seat&&j.game.you>=0){myId=seat.id;isHost=!!seat.host;S=j.game;lastMoveNo=S.moveNo;
    rememberRoom(r);show();startPolling();return}
-  if(j.game){joinMode=true;$("setup").classList.remove("hidden");$("setupTitle").textContent="Join the game";
+  if(j.game){joinMode=true;$("setup").classList.remove("hidden");$("setupTitle").textContent="Join the game";$("timerChoice").classList.add("hidden");
    $("goBtn").textContent="Sit down at the table";
    $("joinInfo").innerHTML="<p>"+j.game.players.map(p=>esc(p.name)).join(", ")+
     (j.game.players.length?" is":" are")+" at the table.</p>"}
