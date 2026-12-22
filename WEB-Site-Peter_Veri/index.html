@@ -319,8 +319,7 @@ img { max-width: 100%; height: auto; }
   </li>
   <li class="area-slot">
     <div class="area-circle" data-area="Sooke" data-lat="48.3736" data-lng="-123.7269" data-zoom="12" role="button" tabindex="0">Sooke</div>
-    <button type="button" class="egg-dot" data-egg="desserts" aria-label="Desserts" aria-expanded="false"></button>
-    <button type="button" class="egg-card" data-egg="desserts"><svg viewBox="0 0 34 42" aria-hidden="true"><rect x="1" y="1" width="32" height="40" rx="4" fill="#112F23" stroke="#4f8f73" stroke-width="1.5"/><path d="M7 11h20M7 19h20M7 27h12" stroke="#cfe0d6" stroke-width="2" stroke-linecap="round"/></svg><span>Desserts</span></button>
+    <a class="egg-dot" href="farkle/" aria-label="Farkle"></a>
   </li>
 </ul>
 </div>
@@ -504,8 +503,7 @@ img { max-width: 100%; height: auto; }
     'veggie': { label: 'Veggie Options', src: 'recipes/veggie-week-planner.html' },
     'breakfast-veggie': { label: 'Breakfast Veggie Options', src: 'recipes/breakfast-veggie.html' },
     'meat': { label: 'Meat Options', src: 'recipes/meat-options.html' },
-    'breakfast-meat': { label: 'Breakfast W/Meat Options', src: 'recipes/breakfast-meat.html' },
-    'desserts': { label: 'Desserts', src: 'recipes/desserts.html' }
+    'breakfast-meat': { label: 'Breakfast W/Meat Options', src: 'recipes/breakfast-meat.html' }
   };
   function exitRecipeMode() {
     modalEl.classList.remove('is-recipe');
@@ -531,7 +529,7 @@ img { max-width: 100%; height: auto; }
       slot.querySelector('.egg-dot').setAttribute('aria-expanded', 'false');
     });
   }
-  document.querySelectorAll('.egg-dot').forEach(function(dot) {
+  document.querySelectorAll('button.egg-dot').forEach(function(dot) {
     dot.addEventListener('click', function() {
       closeEggs();
       dot.closest('.area-slot').classList.add('egg-open');
