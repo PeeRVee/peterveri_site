@@ -94,7 +94,7 @@ function scoreDice(d){if(!d.length)return 0;const c={};d.forEach(x=>c[x]=(c[x]||
  if(d.length===6){const s=[...d].sort().join("");if(s==="123456")return 1500;if(vals.length===3&&vals.every(v=>c[v]===2))return 1500;if(vals.length===2&&vals.every(v=>c[v]===3))return 2500;}
  let total=0,used=0;
  for(const v of vals){let n=c[v];
-  if(n>=3){total+=(v===1?1000:v*100)*Math.pow(2,n-3);used+=n;n=0;}
+  if(n>=3){total+= n===3?(v===1?1000:v*100):(n-3)*1000;used+=n;n=0;}
   if(v===1){total+=n*100;used+=n} if(v===5){total+=n*50;used+=n}}
  return used===d.length?total:0;}
 function bestKeep(d){let best={score:0,idx:[]};
