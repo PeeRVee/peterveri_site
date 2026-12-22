@@ -58,6 +58,21 @@ font-size:clamp(20px,5vw,30px);box-shadow:0 4px 6px rgba(0,0,0,.45),inset 0 1px 
 .rtile.sel{outline:4px solid #f5d98b;transform:translateY(-8px)}
 .rtile.used{visibility:hidden}
 .rtile.swapSel{outline:4px solid #e07a5f;transform:translateY(-8px)}
+/* Drag-and-drop tiles: physical lift, snap highlight, lock-in pop */
+.rtile,.tile.pending{touch-action:none;user-select:none;-webkit-user-select:none;
+-webkit-touch-callout:none;cursor:grab}
+body.dragging,body.dragging *{cursor:grabbing!important}
+.sq.snap{box-shadow:inset 0 0 0 3px #fff8e7,inset 0 0 0 6px #7ba05b;filter:brightness(1.2)}
+.sq.snapBad{box-shadow:inset 0 0 0 3px rgba(201,79,48,.95);filter:brightness(.9)}
+.tile.dragSrc{visibility:hidden}
+.tile.pop{animation:tilePop .22s ease-out}
+@keyframes tilePop{0%{transform:scale(1.3)}60%{transform:scale(.93)}100%{transform:scale(1)}}
+.dragGhost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;border-radius:14%;
+display:flex;align-items:center;justify-content:center;color:#3a2716;font-weight:700;
+background:linear-gradient(145deg,#fff3c4,#f5d98b);
+box-shadow:0 16px 26px rgba(0,0,0,.55),inset 0 1px 0 #fffbe9;will-change:transform}
+.dragGhost sub{font-size:.4em;margin-left:1px;align-self:flex-end;margin-bottom:14%}
+@media (prefers-reduced-motion:reduce){.tile.pop{animation:none}}
 .btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
 .btns button{font:inherit;font-size:18px;padding:11px 18px;border-radius:12px;border:0;cursor:pointer;
 background:rgba(255,248,231,.95);color:#3a2716;box-shadow:0 3px 0 #7a5510}
@@ -302,6 +317,7 @@ function seatFor(code){try{return JSON.parse(safeGet("highbrow-seat-"+code)||"nu
  if(added)saveIndex(a)})();
 let sel={avatar:0},myPhoto=null,room=null,myId=null,S=null,isHost=false,busy=false;
 let placed=new Map(),selRack=-1,swapMode=false,swapSel=new Set(),rackOrder=[],lastMoveNo=-1,pendingBlank=null,clockOffset=0;
+let drag=null,suppressClickUntil=0,lastHapticAt=0;
 AVIMG.forEach((src,i)=>{const b=document.createElement("button");
  b.innerHTML='<img src="'+src+'">';if(i===0)b.classList.add("sel");
  b.onclick=()=>{sel.avatar=i;myPhoto=null;document.querySelectorAll("#avatars button").forEach(c=>c.classList.remove("sel"));b.classList.add("sel")};
@@ -420,7 +436,7 @@ function startPolling(){if(pollTimer)return;pollTimer=setInterval(poll,2000)}
 async function poll(){if(!room||busy)return;
  try{const j=await api("/state?room="+encodeURIComponent(room)+(myId?"&id="+myId:""));
   if(j.game){const changed=j.game.moveNo!==lastMoveNo||j.game.phase!==(S&&S.phase);
-   S=j.game;if(changed&&S.moveNo!==lastMoveNo){placed.clear();selRack=-1;lastMoveNo=S.moveNo}
+   S=j.game;if(changed&&S.moveNo!==lastMoveNo){placed.clear();selRack=-1;lastMoveNo=S.moveNo;if(drag)cancelDrag()}
    render();}}catch(e){}}
 function show(){$("setup").classList.add("hidden");$("home").classList.add("hidden");render();heartbeat()}
 function avatarImg(p){return p.photo||AVIMG[p.avatar]||AVIMG[0]}
@@ -488,6 +504,7 @@ function rememberPubKey(){if(!S||!room||S.you<0)return;
  if(seat.pubKey!==me.pubKey){seat.id=myId||seat.id;seat.host=isHost;seat.pubKey=me.pubKey;
   safeSet("highbrow-seat-"+room,JSON.stringify(seat))}}
 function render(){if(!S)return;rememberPubKey();
+ if(drag&&drag.phase!=="candidate"&&!myTurn())cancelDrag();
  if(S.phase==="lobby"){$("lobby").classList.remove("hidden");$("game").classList.add("hidden");
   chips($("lobbyPlayers"));$("shareLink").value=shareURL();
   $("startBtn").disabled=!(isHost&&S.players.length>=2);
@@ -522,24 +539,34 @@ function renderBoard(){const b=$("board");b.innerHTML="";
  for(let r=0;r<15;r++)for(let c=0;c<15;c++){const d=document.createElement("div");
   const prem=PREM[r+","+c];d.className="sq"+(prem?" "+prem:"")+(r===7&&c===7?" centre":"")+(last.has(r+","+c)?" last":"");
   const cell=S.board[r*15+c];const pend=placed.get(r+","+c);
+  if(drag&&drag.phase!=="candidate"&&drag.target&&drag.target.r===r&&drag.target.c===c)
+   d.className+=drag.targetValid?" snap":" snapBad";
   if(cell)d.innerHTML='<div class="tile'+(cell.blank?" blankTile":"")+'">'+cell.l+'<sub>'+(cell.blank?0:VALUES[cell.l])+'</sub></div>';
-  else if(pend)d.innerHTML='<div class="tile pending">'+pend.l+'<sub>'+(pend.blank?0:VALUES[pend.l])+'</sub></div>';
+  else if(pend)d.innerHTML='<div class="tile pending'+
+   (drag&&drag.phase!=="candidate"&&drag.src.type==="placed"&&drag.src.key===r+","+c?" dragSrc":"")+
+   '">'+pend.l+'<sub>'+(pend.blank?0:VALUES[pend.l])+'</sub></div>';
   else if(r===7&&c===7)d.innerHTML=HOUSE;
   else if(prem)d.innerHTML='<span class="lab">'+prem+'</span>';
-  d.onclick=()=>squareTap(r,c);b.appendChild(d)}}
+  d.onclick=()=>squareTap(r,c);
+  if(pend){const t=d.querySelector(".tile.pending");
+   if(t){t.onpointerdown=e=>tilePointerDown(e,{type:"placed",key:r+","+c,r:r,c:c,l:pend.l,blank:pend.blank,rackIdx:pend.rackIdx});
+    t.oncontextmenu=e=>e.preventDefault()}}
+  b.appendChild(d)}}
 function renderRack(){const rack=myRack();
  if(rackOrder.length!==rack.length||rackOrder.some(i=>i>=rack.length))rackOrder=rack.map((_,i)=>i);
  const used=new Set([...placed.values()].map(p=>p.rackIdx));
  const el=$("rack");el.innerHTML="";
  rackOrder.forEach(i=>{const l=rack[i];const b=document.createElement("button");
-  b.className="rtile"+(used.has(i)?" used":"")+(selRack===i?" sel":"")+(swapSel.has(i)?" swapSel":"");
+  b.className="rtile"+((used.has(i)||(drag&&drag.phase!=="candidate"&&drag.src.type==="rack"&&drag.src.rackIdx===i))?" used":"")+(selRack===i?" sel":"")+(swapSel.has(i)?" swapSel":"");
   b.innerHTML=(l==="_"?"":l)+"<sub>"+VALUES[l]+"</sub>";
+  b.onpointerdown=e=>tilePointerDown(e,{type:"rack",rackIdx:i,l:l});
+  b.oncontextmenu=e=>e.preventDefault();
   b.onclick=()=>{if(swapMode){swapSel.has(i)?swapSel.delete(i):swapSel.add(i)}
    else selRack=selRack===i?-1:i;render()};
   el.appendChild(b)})}
 function renderPreview(){const el=$("preview");const box=$("proposeBox");
  if(!placed.size){clearSubmittedBad();
-  el.textContent=myTurn()?"Tap a tile, then tap a square.":"";
+  el.textContent=myTurn()?"Drag a tile onto the board — or tap a tile, then tap a square.":"";
   if(box){box.innerHTML="";box.dataset.state=""}return}
  const tiles=[...placed.values()].map(p=>({r:p.r,c:p.c,l:p.l,blank:p.blank}));
  const v=validatePlay(S.board,myRack(),tiles);
@@ -566,6 +593,162 @@ function squareTap(r,c){if(!myTurn())return;
  const l=myRack()[selRack];
  if(l==="_"){pendingBlank={r,c,rackIdx:selRack};$("blankPick").style.display="flex";return}
  placed.set(k,{r,c,l,blank:false,rackIdx:selRack});selRack=-1;render()}
+
+// ---- Drag-and-drop tiles ----
+// Drag a tile up near the spot; the landing square lights up and the tile
+// is pulled gently toward its centre, with a tiny haptic tick as it
+// engages (Android; iOS Safari has no vibrate and degrades silently).
+// Release locks it in with a pop. Drag a placed tile to another square to
+// rearrange — drop it on another pending tile and they swap (I before E,
+// or E before I) — or drag it back to the rack to take it back. Tap-tile,
+// tap-square still works exactly as before: movement under the threshold
+// is a tap, and the click after a real drag is swallowed. The ghost tile
+// lives on <body>, so the 2-second poll re-render cannot kill a drag;
+// renderBoard/renderRack re-apply the highlight and hidden source.
+function buzz(ms,force){const now=Date.now();
+ if(!force&&now-lastHapticAt<55)return;lastHapticAt=now;
+ try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
+function snapSquare(x,y,rect){
+ if(x<rect.left||x>=rect.right||y<rect.top||y>=rect.bottom)return null;
+ return{r:Math.floor((y-rect.top)/rect.height*15),
+        c:Math.floor((x-rect.left)/rect.width*15)}}
+function dragThreshold(dx,dy){return dx*dx+dy*dy>64} // 8px: tap vs drag
+function dragTargetValid(cell,pend,srcKey){
+ if(cell)return false;                 // a played tile owns that square
+ if(!pend)return true;                  // empty square
+ return true;                           // pending tile: swap / replace
+}
+function tilePointerDown(e,src){
+ if(drag||busy||swapMode||pendingBlank||!myTurn())return;
+ if(e.pointerType==="mouse"&&e.button!==0)return;
+ if(src.type==="rack"&&[...placed.values()].some(p=>p.rackIdx===src.rackIdx))return;
+ drag={phase:"candidate",pointerId:e.pointerId,pointerType:e.pointerType,
+  startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,
+  src:src,el:e.currentTarget,ghost:null,size:52,target:null,
+  targetValid:false,overRack:false,lastValidKey:null};}
+function activateDrag(e){
+ const d=drag;d.phase="dragging";
+ const board=$("board").getBoundingClientRect();
+ d.size=Math.max(46,Math.min(64,board.width/15*1.7));
+ const g=document.createElement("div");g.className="dragGhost";
+ g.style.width=g.style.height=d.size+"px";
+ g.style.fontSize=Math.round(d.size*.52)+"px";
+ const letter=d.src.type==="rack"&&d.src.l==="_"?"":d.src.l;
+ const val=d.src.blank?0:VALUES[d.src.l];
+ g.innerHTML=letter+"<sub>"+val+"</sub>";
+ document.body.appendChild(g);d.ghost=g;
+ document.body.classList.add("dragging");
+ try{if(d.el&&d.el.isConnected)d.el.setPointerCapture(d.pointerId)}catch(err){}
+ render(); // hide the source tile in rack/board
+ updateDrag(e);}
+function clearSnap(){document.querySelectorAll("#board .snap,#board .snapBad")
+ .forEach(el=>el.classList.remove("snap","snapBad"))}
+function updateDrag(e){
+ const d=drag;if(!d||d.phase!=="dragging")return;
+ d.x=e.clientX;d.y=e.clientY;
+ // On touch, float the tile above the fingertip so it stays visible.
+ let cx=d.x,cy=d.y-(d.pointerType==="touch"?d.size*.78:0);
+ const board=$("board").getBoundingClientRect();
+ d.target=snapSquare(cx,cy,board);
+ d.targetValid=false;
+ if(d.target){const k=d.target.r+","+d.target.c;
+  d.targetValid=dragTargetValid(S.board[d.target.r*15+d.target.c],
+   placed.get(k),d.src.type==="placed"?d.src.key:null);
+  if(d.targetValid){
+   if(d.lastValidKey!==k){d.lastValidKey=k;buzz(10)} // engaged: tiny tick
+   // Magnetic pull toward the square centre — the lock-in feel.
+   const sx=board.left+(d.target.c+.5)*board.width/15;
+   const sy=board.top+(d.target.r+.5)*board.height/15;
+   cx+=(sx-cx)*.38;cy+=(sy-cy)*.38;
+  }else d.lastValidKey=null;
+ }else d.lastValidKey=null;
+ const rack=$("rack").getBoundingClientRect();
+ d.overRack=d.src.type==="placed"&&cx>rack.left-12&&cx<rack.right+12&&
+  cy>rack.top-16&&cy<rack.bottom+16;
+ clearSnap();
+ if(d.target){const sq=$("board").children[d.target.r*15+d.target.c];
+  if(sq)sq.classList.add(d.targetValid?"snap":"snapBad")}
+ d.cx=cx;d.cy=cy;
+ if(d.ghost)d.ghost.style.transform="translate("+(cx-d.size/2)+"px,"+
+  (cy-d.size/2)+"px) rotate(-2deg) scale("+(d.overRack?.94:1.06)+")";}
+function animateGhostTo(d,cx,cy,scale,done){
+ const ms=hgReduced?0:150;
+ if(d.ghost){d.ghost.style.transition="transform "+ms+"ms ease-out";
+  void d.ghost.offsetWidth; // reflow so the glide actually animates
+  d.ghost.style.transform="translate("+(cx-d.size/2)+"px,"+(cy-d.size/2)+
+   "px) rotate(0deg) scale("+scale+")"}
+ setTimeout(()=>{if(drag===d)done()},ms);}
+function cleanupDrag(){if(drag&&drag.ghost)drag.ghost.remove();
+ document.body.classList.remove("dragging");clearSnap();drag=null}
+function cancelDrag(){cleanupDrag()}
+function popTile(r,c){const sq=$("board").children[r*15+c];
+ const t=sq&&sq.querySelector(".tile.pending");
+ if(t){t.classList.remove("pop");void t.getBoundingClientRect();
+  t.classList.add("pop")}}
+function rackTileCentre(rackIdx){
+ const pos=rackOrder.indexOf(rackIdx);
+ const el=pos>=0?$("rack").children[pos]:null;
+ if(!el)return null;const r=el.getBoundingClientRect();
+ return{x:r.left+r.width/2,y:r.top+r.height/2}}
+function finishDrag(){
+ const d=drag;suppressClickUntil=Date.now()+400;
+ const board=$("board").getBoundingClientRect();
+ const sqW=board.width/15;
+ if(d.target&&d.targetValid&&myTurn()){
+  const{r,c}=d.target,k=r+","+c;
+  d.phase="settling";
+  animateGhostTo(d,board.left+(c+.5)*sqW,board.top+(r+.5)*board.height/15,
+   sqW*.92/d.size,()=>{
+   const existing=placed.get(k);
+   if(d.src.type==="placed"){
+    if(k!==d.src.key){
+     if(existing)placed.set(d.src.key,{r:d.src.r,c:d.src.c,l:existing.l,
+      blank:existing.blank,rackIdx:existing.rackIdx});
+     else placed.delete(d.src.key);
+     placed.set(k,{r:r,c:c,l:d.src.l,blank:d.src.blank,rackIdx:d.src.rackIdx});}
+   }else if(d.src.l==="_"){
+    pendingBlank={r:r,c:c,rackIdx:d.src.rackIdx};
+    cleanupDrag();render();
+    $("blankPick").style.display="flex";buzz(18,true);return;
+   }else placed.set(k,{r:r,c:c,l:d.src.l,blank:false,rackIdx:d.src.rackIdx});
+   selRack=-1;buzz(18,true); // locked in
+   const swapFrom=existing&&d.src.type==="placed"&&k!==d.src.key?d.src:null;
+   cleanupDrag();render();popTile(r,c);
+   if(swapFrom)popTile(swapFrom.r,swapFrom.c);});
+  return}
+ if(d.overRack&&d.src.type==="placed"){
+  d.phase="settling";
+  const home=rackTileCentre(d.src.rackIdx)||{x:d.cx,y:d.cy};
+  animateGhostTo(d,home.x,home.y,.94,()=>{
+   placed.delete(d.src.key);selRack=-1;buzz(12,true);
+   cleanupDrag();render()});
+  return}
+ // Nowhere to land: glide back home.
+ d.phase="returning";
+ const home=d.src.type==="rack"?rackTileCentre(d.src.rackIdx)
+  :{x:board.left+(d.src.c+.5)*sqW,y:board.top+(d.src.r+.5)*board.height/15};
+ const dest=home||{x:d.startX,y:d.startY};
+ animateGhostTo(d,dest.x,dest.y,.94,()=>{cleanupDrag();render()});}
+window.addEventListener("pointermove",e=>{
+ if(!drag||e.pointerId!==drag.pointerId)return;
+ if(drag.phase==="candidate"){
+  if(dragThreshold(e.clientX-drag.startX,e.clientY-drag.startY)){
+   e.preventDefault();activateDrag(e)}
+  return}
+ if(drag.phase==="dragging"){e.preventDefault();updateDrag(e)}});
+window.addEventListener("pointerup",e=>{
+ if(!drag||e.pointerId!==drag.pointerId)return;
+ if(drag.phase==="candidate"){drag=null;return} // a tap: click proceeds
+ if(drag.phase==="dragging")finishDrag()});
+window.addEventListener("pointercancel",e=>{
+ if(drag&&e.pointerId===drag.pointerId&&drag.phase==="dragging"){
+  drag.target=null;drag.targetValid=false;drag.overRack=false;finishDrag()}
+ else if(drag&&e.pointerId===drag.pointerId)drag=null});
+window.addEventListener("blur",()=>{if(drag&&drag.phase==="dragging"){
+ drag.target=null;drag.targetValid=false;drag.overRack=false;finishDrag()}});
+window.addEventListener("contextmenu",e=>{if(drag)e.preventDefault()});
+window.addEventListener("click",e=>{
+ if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation()}},true);
 for(let i=0;i<26;i++){const L=String.fromCharCode(65+i);const b=document.createElement("button");
  b.textContent=L;b.onclick=()=>{$("blankPick").style.display="none";
   if(pendingBlank){placed.set(pendingBlank.r+","+pendingBlank.c,
@@ -596,7 +779,7 @@ $("againBtn").onclick=async()=>{const m=room.match(/^(.*?)(?:-(\d+))?$/);
 // ---- My games home screen ----
 let homeTimer=null;
 function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null}}
-function goHome(){loadAdditions();stopPolling();room=null;S=null;myId=null;isHost=false;joinMode=false;
+function goHome(){if(drag)cancelDrag();loadAdditions();stopPolling();room=null;S=null;myId=null;isHost=false;joinMode=false;
  placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=-1;rackOrder=[];
  try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
  $("setup").classList.add("hidden");$("lobby").classList.add("hidden");$("game").classList.add("hidden");
