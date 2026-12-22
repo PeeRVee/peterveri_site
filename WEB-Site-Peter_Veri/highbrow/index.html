@@ -144,6 +144,34 @@ margin:12px auto;max-width:560px;box-shadow:0 8px 24px rgba(0,0,0,.45);text-alig
 .reviewRow .addBtn{background:linear-gradient(#a8c686,#7ba05b);color:#fff;font-weight:700}
 .reviewRow .rejBtn{background:#e8dcc0;color:#3a2716}
 .reviewRow button:disabled{opacity:.45;cursor:default}
+/* Pause: reason picker, banner, dimmed board, hourglass laid on its side */
+#pauseBtn{background:linear-gradient(#e8c766,#c9a24b);font-weight:700}
+#pauseBanner{max-width:560px;margin:8px auto;background:rgba(255,248,231,.97);
+color:#3a2716;border:3px solid #c9a24b;border-radius:16px;padding:14px 16px;
+text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#pauseBanner .who{font-size:22px;font-weight:700}
+#pauseBanner .why{font-size:20px;margin:2px 0 6px;overflow-wrap:break-word}
+#pauseBanner .note{font-size:15px;opacity:.8;margin-bottom:10px}
+#resumeBtn{font:inherit;font-size:20px;font-weight:700;padding:12px 28px;border:0;
+border-radius:14px;cursor:pointer;background:linear-gradient(#a8c686,#7ba05b);
+color:#fff;box-shadow:0 4px 0 #4e6b34}
+#board.paused{filter:grayscale(.45) brightness(.78)}
+#rack.paused{filter:grayscale(.45) brightness(.85)}
+#timerWrap.paused #hourglass{transform:rotate(90deg);transition:transform .45s ease-in-out}
+#timerWrap.paused #hourglass .stream{display:none}
+#pausePick{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;
+align-items:center;justify-content:center;z-index:10;padding:12px}
+#pausePick .inner{background:#fff8e7;color:#3a2716;border-radius:16px;padding:18px;
+max-width:92vw;width:460px;max-height:92vh;overflow:auto}
+#pausePick h2{margin:0 0 4px;font-size:24px}
+#pausePick .hint{font-size:15px;opacity:.8;margin:0 0 12px}
+.pauseChips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.pauseChips button{font:inherit;font-size:18px;padding:11px 16px;border-radius:999px;
+border:2px solid #c9a24b;background:#fdf3d8;color:#3a2716;cursor:pointer}
+#pauseNote{width:100%;font:inherit;font-size:18px;padding:10px;
+border:2px solid #c9a24b;border-radius:10px}
+#pauseCount{text-align:right;font-size:13px;opacity:.65;margin:2px 0 10px}
+.gameRow .badge.paused{background:#6b7f9e}
 </style></head><body>
 <h1>HIGHBROW</h1><p class="sub">Pete's word table — no adverts, ever</p>
 <div class="wrap">
@@ -202,6 +230,12 @@ margin:12px auto;max-width:560px;box-shadow:0 8px 24px rgba(0,0,0,.45);text-alig
    <path d="M11 55 L29 55 C29 45 23 39 20 34 C17 39 11 45 11 55 Z" fill="none" stroke="#e9cf8f" stroke-width="1.2"/>
   </svg>
   <div id="timerText"></div></div>
+ <div id="pauseBanner" class="hidden">
+  <div class="who" id="pauseWho"></div>
+  <div class="why" id="pauseWhy"></div>
+  <div class="note">Timer stopped — nobody loses a turn. Either of you can resume.</div>
+  <button id="resumeBtn">▶ Resume game</button>
+ </div>
  <div id="lastMove"></div>
  <div id="board"></div>
  <div id="preview"></div>
@@ -213,6 +247,7 @@ margin:12px auto;max-width:560px;box-shadow:0 8px 24px rgba(0,0,0,.45);text-alig
   <button id="shuffleBtn">Shuffle</button>
   <button id="swapBtn">Swap tiles</button>
   <button id="passBtn">Pass</button>
+  <button id="pauseBtn">❚❚ Pause</button>
   <button id="resignBtn">Resign</button>
  </div>
  <div id="log"></div>
@@ -221,6 +256,15 @@ margin:12px auto;max-width:560px;box-shadow:0 8px 24px rgba(0,0,0,.45);text-alig
  <button class="big hidden" id="againBtn" style="max-width:420px;margin:0 auto">Play again — new table</button>
 </div>
 </div>
+<div id="pausePick"><div class="inner">
+ <h2>Pause the game</h2>
+ <p class="hint">The timer stops and your friend sees why. Tap a reason, or write your own.</p>
+ <div class="pauseChips" id="pauseChips"></div>
+ <input type="text" id="pauseNote" maxlength="140" placeholder="…or your own words">
+ <div id="pauseCount">0 / 140</div>
+ <button class="big" id="pauseGoBtn">Pause with this note</button>
+ <p style="text-align:center;margin:10px 0 0"><button class="forgetBtn" id="pauseCancelBtn" style="font-size:16px">Never mind — keep playing</button></p>
+</div></div>
 <div id="blankPick"><div class="inner"><h2 style="margin:0 0 10px">Blank tile — which letter?</h2>
 <div class="grid" id="blankGrid"></div></div></div>
 <script>
@@ -412,9 +456,12 @@ $("copyBtn").onclick=async()=>{const i=$("shareLink");i.select();
  $("copyBtn").textContent="Copied!";setTimeout(()=>$("copyBtn").textContent="Copy",2000)};
 $("startBtn").onclick=()=>act("start");
 async function act(action,extra={}){if(busy)return;busy=true;render();
+ const keepTiles=action==="pause"||action==="resume";
  try{const j=await api("/act?room="+encodeURIComponent(room),{id:myId,action,...extra});
-  S=j.game;placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=S.moveNo;
- }catch(e){if(e.game){S=e.game;placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=S.moveNo;clearSubmittedBad()}
+  S=j.game;if(!keepTiles){placed.clear();selRack=-1;swapMode=false;swapSel.clear()}
+  lastMoveNo=S.moveNo;
+ }catch(e){if(e.game){S=e.game;if(!keepTiles){placed.clear();selRack=-1;swapMode=false;swapSel.clear()}
+   lastMoveNo=S.moveNo;clearSubmittedBad()}
   else if(action==="play"&&e.badWord&&placed.size){
    // Server rejected a submitted word the local preview accepted.
    submittedBadWord=e.badWord;submittedBadKey=placedKey()}
@@ -469,9 +516,22 @@ function drawHourglass(f){const L=hgLevels(f),t=$("hgSandTop"),b=$("hgSandBot"),
  if(st){st.setAttribute("y2",Math.max(34,L.botY).toFixed(2));
   st.style.display=(f>0.001&&f<0.999)?"":"none"}}
 function updateTimer(){const w=$("timerWrap");if(!w)return;
- const show=S&&S.phase==="play"&&!S.over&&S.timerMins&&S.turnDeadline;
- w.classList.toggle("hidden",!show);if(!show){hgDeadline=null;hgPrevLeftMs=null;hgHalfFor=null;return}
+ const paused=!!(S&&S.paused);
+ const show=S&&S.phase==="play"&&!S.over&&S.timerMins&&(S.turnDeadline||paused);
+ w.classList.toggle("hidden",!show);w.classList.toggle("paused",paused&&!!show);
+ if(!show){hgDeadline=null;hgPrevLeftMs=null;hgHalfFor=null;return}
  const totalMs=S.timerMins*60000;
+ if(paused){
+  // Clock suspended: sand frozen at the time left, glass on its side.
+  // Reset flip tracking so resuming does not flip the glass.
+  hgDeadline=null;hgPrevLeftMs=null;hgHalfFor=null;
+  $("hourglass").classList.remove("flip");hgFrozenFrac=null;
+  const leftMs=S.pauseRemainingMs==null?totalMs:S.pauseRemainingMs;
+  const left=Math.max(0,Math.ceil(leftMs/1000));
+  $("timerText").textContent="Paused — "+Math.floor(left/60)+":"+
+   String(left%60).padStart(2,"0")+" left";
+  w.classList.remove("warn");
+  drawHourglass(hgFrac(leftMs,totalMs));return}
  const leftMs=S.turnDeadline-(Date.now()+clockOffset);
  const left=Math.max(0,Math.ceil(leftMs/1000));
  const mm=Math.floor(left/60),ss=String(left%60).padStart(2,"0");
@@ -515,7 +575,15 @@ function render(){if(!S)return;rememberPubKey();
  chips($("players"));
  const cur=S.players[S.turn];
  $("status").textContent=S.over?("Game over — "+(S.winner||[]).join(" & ")+" wins!")
+  :S.paused?("Paused — "+(cur?cur.name+"'s turn":"")+" when you resume")
   :myTurn()?"Your turn":(cur?cur.name+"'s turn":"");
+ const pb=$("pauseBanner");
+ if(pb){const showPause=!!S.paused&&S.phase==="play"&&!S.over;
+  pb.classList.toggle("hidden",!showPause);
+  if(showPause){$("pauseWho").textContent="❚❚ "+(S.pausedByName||"Someone")+" paused";
+   $("pauseWhy").textContent=S.pauseReason||"Taking a break"}}
+ $("board").classList.toggle("paused",!!S.paused);
+ $("rack").classList.toggle("paused",!!S.paused);
  $("lastMove").textContent=(S.lastMove||"")+"   ·   "+S.bagCount+" tiles in the bag";
  $("log").innerHTML=(S.log||[]).map(esc).join("<br>");
  $("againBtn").classList.toggle("hidden",!S.over);
@@ -528,11 +596,15 @@ function render(){if(!S)return;rememberPubKey();
   }else rb.innerHTML=""}
  renderBoard();renderRack();renderPreview();updateTimer();
  const mine=myTurn();
- $("playBtn").disabled=!mine||!placed.size;
+ // While paused, tiles may still be arranged, but nothing submits.
+ $("playBtn").disabled=!mine||!placed.size||S.paused;
  $("recallBtn").disabled=!placed.size;
- $("swapBtn").disabled=!mine;
+ $("swapBtn").disabled=!mine||S.paused;
  $("swapBtn").textContent=swapMode?("Swap "+swapSel.size+" selected"):"Swap tiles";
- $("passBtn").disabled=!mine;$("resignBtn").disabled=S.over||S.you<0;
+ $("passBtn").disabled=!mine||S.paused;
+ $("resignBtn").disabled=S.over||S.you<0||S.paused;
+ $("pauseBtn").textContent=S.paused?"▶ Resume":"❚❚ Pause";
+ $("pauseBtn").disabled=S.over||S.you<0||busy;
 }
 function renderBoard(){const b=$("board");b.innerHTML="";
  const last=new Set(S.lastTiles||[]);
@@ -573,7 +645,7 @@ function renderPreview(){const el=$("preview");const box=$("proposeBox");
  el.textContent=v.error?v.error:(v.words.join(" + ")+" = "+v.score+" points"+(v.bingo?" (bingo!)":""));
  // A dictionary-only rejection can still be submitted (Play word): that
  // submit is what reveals "Propose Word". Other errors stay unsubmittable.
- $("playBtn").disabled=!myTurn()||(!!v.error&&!v.badWord);
+ $("playBtn").disabled=!myTurn()||S.paused||(!!v.error&&!v.badWord);
  if(!myTurn()||submittedBadKey!==placedKey())clearSubmittedBad();
  if(box){const state=!submittedBadWord?"":
    (proposedHere.has(submittedBadWord)?"proposed:":"button:")+submittedBadWord;
@@ -755,7 +827,7 @@ for(let i=0;i<26;i++){const L=String.fromCharCode(65+i);const b=document.createE
    {r:pendingBlank.r,c:pendingBlank.c,l:L,blank:true,rackIdx:pendingBlank.rackIdx});
    pendingBlank=null;selRack=-1;render()}};
  $("blankGrid").appendChild(b)}
-$("playBtn").onclick=()=>{if(!myTurn()||!placed.size)return;
+$("playBtn").onclick=()=>{if(!myTurn()||!placed.size||S.paused)return;
  const tiles=[...placed.values()].map(p=>({r:p.r,c:p.c,l:p.l,blank:p.blank}));
  const v=validatePlay(S.board,myRack(),tiles);
  if(v.badWord){submittedBadWord=v.badWord;submittedBadKey=placedKey();render();return}
@@ -764,12 +836,37 @@ $("playBtn").onclick=()=>{if(!myTurn()||!placed.size)return;
 $("recallBtn").onclick=()=>{placed.clear();selRack=-1;render()};
 $("shuffleBtn").onclick=()=>{for(let i=rackOrder.length-1;i>0;i--){
  const j=Math.floor(Math.random()*(i+1));[rackOrder[i],rackOrder[j]]=[rackOrder[j],rackOrder[i]]}renderRack()};
-$("swapBtn").onclick=()=>{if(!swapMode){swapMode=true;placed.clear();render();
+$("swapBtn").onclick=()=>{if(S&&S.paused)return;if(!swapMode){swapMode=true;placed.clear();render();
   $("preview").textContent="Tap the tiles to swap, then tap Swap again.";return}
  if(!swapSel.size){swapMode=false;render();return}
  act("swap",{indices:[...swapSel]})};
-$("passBtn").onclick=()=>{if(confirm("Pass your turn?"))act("pass")};
+$("passBtn").onclick=()=>{if(S&&S.paused)return;if(confirm("Pass your turn?"))act("pass")};
 $("resignBtn").onclick=()=>{if(confirm("Resign from this game?"))act("resign")};
+// ---- Pause ----
+// Either player, any time in play. Tapping a reason pauses at once (a
+// snack will not wait); or write up to 140 characters — the old
+// text-message limit, for brevity. Timer stops server-side with the
+// time left preserved; either player resumes. No plays while paused,
+// but tiles can still be arranged.
+const PAUSE_REASONS=["Nature Calls","Need a Snack","Beverage Break",
+ "Let's Pick It Up Tomorrow","Phone Call","Back in 5"];
+PAUSE_REASONS.forEach(r=>{const b=document.createElement("button");
+ b.textContent=r;b.onclick=()=>{closePausePick();act("pause",{reason:r})};
+ $("pauseChips").appendChild(b)});
+function closePausePick(){$("pausePick").style.display="none"}
+$("pauseBtn").onclick=()=>{if(!S||S.over||S.you<0)return;
+ if(S.paused){act("resume");return}
+ $("pauseNote").value="";$("pauseCount").textContent="0 / 140";
+ $("pausePick").style.display="flex";
+ setTimeout(()=>$("pauseNote").focus(),50)};
+$("resumeBtn").onclick=()=>act("resume");
+$("pauseCancelBtn").onclick=closePausePick;
+$("pausePick").onclick=e=>{if(e.target===$("pausePick"))closePausePick()};
+$("pauseNote").oninput=()=>{$("pauseCount").textContent=
+ $("pauseNote").value.length+" / 140"};
+$("pauseNote").onkeydown=e=>{if(e.key==="Enter")$("pauseGoBtn").click()};
+$("pauseGoBtn").onclick=()=>{const note=$("pauseNote").value.trim().slice(0,140);
+ closePausePick();act("pause",{reason:note||"Taking a break"})};
 $("againBtn").onclick=async()=>{const m=room.match(/^(.*?)(?:-(\d+))?$/);
  const next=m[1]+"-"+(m[2]?+m[2]+1:2);
  try{await api("/create?room="+next,{timerMins:S&&S.timerMins?S.timerMins:0});isHost=true}catch(e){isHost=false}
@@ -808,7 +905,7 @@ async function renderHome(){const list=$("gameList");const entries=loadIndex();
   const seat=seatFor(e.room);let g=null;
   try{const j=await api("/state?room="+encodeURIComponent(e.room)+(seat?"&id="+seat.id:"")+"&presence=0");g=j.game}catch(err){}
   return {code:e.room,ts:e.ts||0,g}}));
- const rank=r=>!r.g?3:r.g.over?2:(r.g.phase==="play"&&r.g.turn===r.g.you&&r.g.you>=0)?0:1;
+ const rank=r=>!r.g?3:r.g.over?2:(r.g.phase==="play"&&!r.g.paused&&r.g.turn===r.g.you&&r.g.you>=0)?0:1;
  rows.sort((a,b)=>rank(a)-rank(b)||b.ts-a.ts);
  list.innerHTML="";
  rows.forEach(r=>{const g=r.g;const wrap=document.createElement("div");
@@ -823,9 +920,12 @@ async function renderHome(){const list=$("gameList");const entries=loadIndex();
   let badge,badgeCls="";
   if(g.over){badge="Finished";badgeCls=" done"}
   else if(g.phase==="lobby"){badge="At the table";badgeCls=" wait"}
+  else if(g.paused){const why=g.pauseReason||"Taking a break";
+   badge="Paused — "+(why.length>26?why.slice(0,25)+"…":why);badgeCls=" paused"}
   else if(g.you>=0&&g.turn===g.you){badge="Your turn!"}
   else{badge=(g.players[g.turn]?g.players[g.turn].name:"")+"'s turn";badgeCls=" wait"}
-  const meta=[scores,g.lastMove].filter(Boolean).join(" — ");
+  const meta=[scores,g.paused?("Paused by "+(g.pausedByName||"someone")+": "+
+   (g.pauseReason||"Taking a break")):g.lastMove].filter(Boolean).join(" — ");
   const btn=document.createElement("button");
   btn.className="gameRow"+(badge==="Your turn!"?" yourTurn":"");
   btn.innerHTML='<div class="grow"><div class="who">'+esc(who)+'</div><div class="meta">'+
