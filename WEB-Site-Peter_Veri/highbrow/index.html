@@ -58,6 +58,8 @@ font-size:clamp(20px,5vw,30px);box-shadow:0 4px 6px rgba(0,0,0,.45),inset 0 1px 
 .rtile.sel{outline:4px solid #f5d98b;transform:translateY(-8px)}
 .rtile.used{visibility:hidden}
 .rtile.swapSel{outline:4px solid #e07a5f;transform:translateY(-8px)}
+.rtile.rackInsert{box-shadow:inset 6px 0 0 #fff8e7,0 4px 6px rgba(0,0,0,.45)}
+.rtile.rackInsertEnd{box-shadow:inset -6px 0 0 #fff8e7,0 4px 6px rgba(0,0,0,.45)}
 /* Drag-and-drop tiles: physical lift, snap highlight, lock-in pop */
 .rtile,.tile.pending{touch-action:none;user-select:none;-webkit-user-select:none;
 -webkit-touch-callout:none;cursor:grab}
@@ -586,6 +588,7 @@ let claudeId=null,claudeDiff="Honest",hadClaude=false,claudePubKey=null;
 let placed=new Map(),selRack=-1,swapMode=false,swapSel=new Set(),rackOrder=[],lastMoveNo=-1,pendingBlank=null,clockOffset=0;
 let blankLetters={}; // rackIdx -> letter chosen for a blank before placing (still worth 0)
 let drag=null,suppressClickUntil=0,lastHapticAt=0;
+let rackOrderKey=null,rackSeen=""; // display-order persistence/reconcile state
 AVIMG.forEach((src,i)=>{const b=document.createElement("button");
  b.innerHTML='<img src="'+src+'">';if(i===0)b.classList.add("sel");
  b.onclick=()=>{sel.avatar=i;myPhoto=null;document.querySelectorAll("#avatars button").forEach(c=>c.classList.remove("sel"));b.classList.add("sel")};
@@ -735,7 +738,7 @@ function startPolling(){if(pollTimer)return;pollTimer=setInterval(poll,2000)}
 async function poll(){if(!room||busy)return;
  try{const j=await api("/state?room="+encodeURIComponent(room)+(myId?"&id="+myId:""));
   if(j.game){const changed=j.game.moveNo!==lastMoveNo||j.game.phase!==(S&&S.phase);
-   S=j.game;if(changed&&S.moveNo!==lastMoveNo){placed.clear();selRack=-1;blankLetters={};lastMoveNo=S.moveNo;if(drag)cancelDrag();
+   S=j.game;if(changed&&S.moveNo!==lastMoveNo){placed.clear();selRack=-1;blankLetters={};lastMoveNo=S.moveNo;if(drag&&drag.src.type!=="rack")cancelDrag();
     maybeClaudeReact()}
    render();maybeDriveClaude();}}catch(e){}}
 function show(){$("setup").classList.add("hidden");$("home").classList.add("hidden");render();heartbeat()}
@@ -825,7 +828,7 @@ function rememberPubKey(){if(!S||!room||S.you<0)return;
  if(seat.pubKey!==me.pubKey){seat.id=myId||seat.id;seat.host=isHost;seat.pubKey=me.pubKey;
   safeSet("highbrow-seat-"+room,JSON.stringify(seat))}}
 function render(){if(!S)return;rememberPubKey();
- if(drag&&drag.phase!=="candidate"&&!myTurn())cancelDrag();
+ if(drag&&drag.phase!=="candidate"&&!myTurn()&&drag.src.type!=="rack")cancelDrag();
  if(S.phase==="lobby"){$("lobby").classList.remove("hidden");$("game").classList.add("hidden");
   chips($("lobbyPlayers"));$("shareLink").value=shareURL();
   $("startBtn").disabled=!(isHost&&S.players.length>=2);
@@ -888,24 +891,52 @@ function renderBoard(){const b=$("board");b.innerHTML="";
    if(t){t.onpointerdown=e=>tilePointerDown(e,{type:"placed",key:r+","+c,r:r,c:c,l:pend.l,blank:pend.blank,rackIdx:pend.rackIdx});
     t.oncontextmenu=e=>e.preventDefault()}}
   b.appendChild(d)}}
-function renderRack(){const rack=myRack();
- if(rackOrder.length!==rack.length||rackOrder.some(i=>i>=rack.length))rackOrder=rack.map((_,i)=>i);
+// Rack display order is a client-side permutation of server rack indices,
+// so pending tiles (which reference rackIdx) and a blank's chosen letter
+// are untouched by rearranging. Persisted per room+seat as the display
+// letter sequence; when the rack changes, surviving tiles keep their
+// relative order and newly drawn tiles append.
+function rackOrderFor(display,rack){const used=new Set(),out=[];
+ for(const l of display){const i=rack.findIndex((x,j)=>x===l&&!used.has(j));
+  if(i>=0){used.add(i);out.push(i)}}
+ rack.forEach((_,i)=>{if(!used.has(i))out.push(i)});return out}
+function moveInRackOrder(order,fromPos,toPos){const o=order.slice();
+ if(fromPos<0||fromPos>=o.length)return o;const it=o.splice(fromPos,1)[0];
+ let t=Math.max(0,Math.min(o.length,toPos>fromPos?toPos-1:toPos));
+ o.splice(t,0,it);return o}
+function saveRackOrder(){if(!room||!S||S.you<0)return;const rack=myRack();
+ safeSet("highbrow-rackorder-"+room+"-"+S.you,rackOrder.map(i=>rack[i]||"").join(""))}
+function syncRackOrder(rack){const key=room+"|"+(S?S.you:-1);
+ if(rackOrderKey!==key){rackOrderKey=key;
+  const stored=(room&&S&&S.you>=0)?(safeGet("highbrow-rackorder-"+room+"-"+S.you)||""):"";
+  rackOrder=rackOrderFor(stored.split(""),rack);rackSeen=rack.join("");saveRackOrder()}
+ else if(rackSeen!==rack.join("")){const prev=rackSeen.split("");
+  rackOrder=rackOrderFor(rackOrder.map(i=>prev[i]).filter(Boolean),rack);
+  rackSeen=rack.join("");saveRackOrder()}
+ if(rackOrder.length!==rack.length||new Set(rackOrder).size!==rack.length
+  ||rackOrder.some(i=>i<0||i>=rack.length))rackOrder=rack.map((_,i)=>i)}
+function renderRack(){const rack=myRack();syncRackOrder(rack);
  const used=new Set([...placed.values()].map(p=>p.rackIdx));
  const el=$("rack");el.innerHTML="";
- rackOrder.forEach(i=>{const l=rack[i];const b=document.createElement("button");
+ rackOrder.forEach((i,pos)=>{const l=rack[i];const b=document.createElement("button");
   if(l!=="_")delete blankLetters[i];
-  b.className="rtile"+((used.has(i)||(drag&&drag.phase!=="candidate"&&drag.src.type==="rack"&&drag.src.rackIdx===i))?" used":"")+(selRack===i?" sel":"")+(swapSel.has(i)?" swapSel":"")+(l==="_"&&blankLetters[i]?" blankAssigned":"");
+  b.className="rtile"+((used.has(i)||(drag&&drag.phase!=="candidate"&&drag.src.type==="rack"&&drag.src.rackIdx===i))?" used":"")+(selRack===i?" sel":"")+(swapSel.has(i)?" swapSel":"")+(l==="_"&&blankLetters[i]?" blankAssigned":"")
+   +(drag&&drag.phase!=="candidate"&&drag.src.type==="rack"&&drag.overRack&&drag.rackPos===pos?" rackInsert":"")
+   +(drag&&drag.phase!=="candidate"&&drag.src.type==="rack"&&drag.overRack&&drag.rackPos===rackOrder.length&&pos===rackOrder.length-1?" rackInsertEnd":"");
   b.innerHTML=(l==="_"?(blankLetters[i]||""):l)+"<sub>"+VALUES[l]+"</sub>";
   if(l==="_")b.title="Blank tile — tap to choose its letter";
   b.onpointerdown=e=>tilePointerDown(e,{type:"rack",rackIdx:i,l:l});
   b.oncontextmenu=e=>e.preventDefault();
   b.onclick=()=>{if(swapMode){swapSel.has(i)?swapSel.delete(i):swapSel.add(i);render()}
+    else if(!myTurn()&&selRack>=0&&selRack!==i){const a=rackOrder.indexOf(selRack),c=rackOrder.indexOf(i);
+     if(a>=0&&c>=0){[rackOrder[a],rackOrder[c]]=[rackOrder[c],rackOrder[a]];saveRackOrder()}
+     selRack=-1;render()}
     else if(l==="_"){selRack=i;render();openBlankPick({mode:"rack",rackIdx:i})}
     else{selRack=selRack===i?-1:i;render()}};
   el.appendChild(b)})}
 function renderPreview(){const el=$("preview");const box=$("proposeBox");
  if(!placed.size){clearSubmittedBad();
-  el.textContent=myTurn()?"Drag a tile onto the board — or tap a tile, then tap a square.":"";
+  el.textContent=myTurn()?"Drag a tile onto the board — or tap a tile, then tap a square.":(S&&S.phase==="play"&&!S.over?"Drag rack tiles to rearrange them while you wait.":"");
   if(box){box.innerHTML="";box.dataset.state=""}return}
  const tiles=[...placed.values()].map(p=>({r:p.r,c:p.c,l:p.l,blank:p.blank}));
  const v=validatePlay(S.board,myRack(),tiles);
@@ -960,13 +991,14 @@ function dragTargetValid(cell,pend,srcKey){
  return true;                           // pending tile: swap / replace
 }
 function tilePointerDown(e,src){
- if(drag||busy||swapMode||pendingBlank||!myTurn())return;
+ if(drag||busy||swapMode||pendingBlank)return;
+ if(src.type==="placed"&&!myTurn())return; // rack tiles may be rearranged anytime
  if(e.pointerType==="mouse"&&e.button!==0)return;
  if(src.type==="rack"&&[...placed.values()].some(p=>p.rackIdx===src.rackIdx))return;
  drag={phase:"candidate",pointerId:e.pointerId,pointerType:e.pointerType,
   startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,
   src:src,el:e.currentTarget,ghost:null,size:52,target:null,
-  targetValid:false,overRack:false,lastValidKey:null};}
+  targetValid:false,overRack:false,rackPos:null,lastValidKey:null};}
 function activateDrag(e){
  const d=drag;d.phase="dragging";
  const board=$("board").getBoundingClientRect();
@@ -983,14 +1015,16 @@ function activateDrag(e){
  render(); // hide the source tile in rack/board
  updateDrag(e);}
 function clearSnap(){document.querySelectorAll("#board .snap,#board .snapBad")
- .forEach(el=>el.classList.remove("snap","snapBad"))}
+ .forEach(el=>el.classList.remove("snap","snapBad"));
+ document.querySelectorAll("#rack .rackInsert,#rack .rackInsertEnd")
+  .forEach(el=>el.classList.remove("rackInsert","rackInsertEnd"))}
 function updateDrag(e){
  const d=drag;if(!d||d.phase!=="dragging")return;
  d.x=e.clientX;d.y=e.clientY;
  // On touch, float the tile above the fingertip so it stays visible.
  let cx=d.x,cy=d.y-(d.pointerType==="touch"?d.size*.78:0);
  const board=$("board").getBoundingClientRect();
- d.target=snapSquare(cx,cy,board);
+ d.target=myTurn()?snapSquare(cx,cy,board):null;
  d.targetValid=false;
  if(d.target){const k=d.target.r+","+d.target.c;
   d.targetValid=dragTargetValid(S.board[d.target.r*15+d.target.c],
@@ -1004,9 +1038,21 @@ function updateDrag(e){
   }else d.lastValidKey=null;
  }else d.lastValidKey=null;
  const rack=$("rack").getBoundingClientRect();
- d.overRack=d.src.type==="placed"&&cx>rack.left-12&&cx<rack.right+12&&
+ d.overRack=cx>rack.left-12&&cx<rack.right+12&&
   cy>rack.top-16&&cy<rack.bottom+16;
+ d.rackPos=null;
+ if(d.overRack&&d.src.type==="rack"){let pos=0;
+  for(const ch of $("rack").children){const r=ch.getBoundingClientRect();
+   if(cx>r.left+r.width/2)pos++}
+  d.rackPos=pos;
+  if(d.lastRackPos!==pos){d.lastRackPos=pos;buzz(8)}}
  clearSnap();
+ document.querySelectorAll("#rack .rackInsert,#rack .rackInsertEnd")
+  .forEach(el=>el.classList.remove("rackInsert","rackInsertEnd"));
+ if(d.overRack&&d.src.type==="rack"&&d.rackPos!==null){
+  const kids=$("rack").children;
+  if(d.rackPos<kids.length)kids[d.rackPos].classList.add("rackInsert");
+  else if(kids.length)kids[kids.length-1].classList.add("rackInsertEnd")}
  if(d.target){const sq=$("board").children[d.target.r*15+d.target.c];
   if(sq)sq.classList.add(d.targetValid?"snap":"snapBad")}
  d.cx=cx;d.cy=cy;
@@ -1057,6 +1103,13 @@ function finishDrag(){
    cleanupDrag();render();popTile(r,c);
    if(swapFrom)popTile(swapFrom.r,swapFrom.c);});
   return}
+ if(d.overRack&&d.src.type==="rack"&&d.rackPos!==null){
+  d.phase="settling";
+  rackOrder=moveInRackOrder(rackOrder,rackOrder.indexOf(d.src.rackIdx),d.rackPos);
+  saveRackOrder();renderRack();
+  const home=rackTileCentre(d.src.rackIdx)||{x:d.cx,y:d.cy};
+  animateGhostTo(d,home.x,home.y,.94,()=>{buzz(12,true);cleanupDrag();render()});
+  return}
  if(d.overRack&&d.src.type==="placed"){
   d.phase="settling";
   const home=rackTileCentre(d.src.rackIdx)||{x:d.cx,y:d.cy};
@@ -1083,10 +1136,10 @@ window.addEventListener("pointerup",e=>{
  if(drag.phase==="dragging")finishDrag()});
 window.addEventListener("pointercancel",e=>{
  if(drag&&e.pointerId===drag.pointerId&&drag.phase==="dragging"){
-  drag.target=null;drag.targetValid=false;drag.overRack=false;finishDrag()}
+  drag.target=null;drag.targetValid=false;drag.overRack=false;drag.rackPos=null;finishDrag()}
  else if(drag&&e.pointerId===drag.pointerId)drag=null});
 window.addEventListener("blur",()=>{if(drag&&drag.phase==="dragging"){
- drag.target=null;drag.targetValid=false;drag.overRack=false;finishDrag()}});
+ drag.target=null;drag.targetValid=false;drag.overRack=false;drag.rackPos=null;finishDrag()}});
 window.addEventListener("contextmenu",e=>{if(drag)e.preventDefault()});
 window.addEventListener("click",e=>{
  if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation()}},true);
@@ -1110,8 +1163,10 @@ $("playBtn").onclick=()=>{if(!myTurn()||!placed.size||S.paused)return;
  if(v.error){clearSubmittedBad();render();return}
  clearSubmittedBad();act("play",{tiles})};
 $("recallBtn").onclick=()=>{placed.clear();selRack=-1;render()};
-$("shuffleBtn").onclick=()=>{for(let i=rackOrder.length-1;i>0;i--){
- const j=Math.floor(Math.random()*(i+1));[rackOrder[i],rackOrder[j]]=[rackOrder[j],rackOrder[i]]}renderRack()};
+$("shuffleBtn").onclick=()=>{syncRackOrder(myRack());
+ for(let i=rackOrder.length-1;i>0;i--){
+ const j=Math.floor(Math.random()*(i+1));[rackOrder[i],rackOrder[j]]=[rackOrder[j],rackOrder[i]]}
+ saveRackOrder();renderRack()};
 $("swapBtn").onclick=()=>{if(S&&S.paused)return;if(!swapMode){swapMode=true;placed.clear();render();
   $("preview").textContent="Tap the tiles to swap, then tap Swap again.";return}
  if(!swapSel.size){swapMode=false;render();return}
@@ -1224,14 +1279,14 @@ let homeTimer=null;
 function stopPolling(){if(pollTimer){clearInterval(pollTimer);pollTimer=null}}
 function goHome(){if(drag)cancelDrag();loadAdditions();stopPolling();room=null;S=null;myId=null;isHost=false;joinMode=false;claudeId=null;hadClaude=false;claudePubKey=null;
  talkRoom=null;talkSeenId=null;closeTalkPick();
- placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=-1;rackOrder=[];
+ placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=-1;rackOrder=[];rackOrderKey=null;rackSeen="";
  try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
  $("setup").classList.add("hidden");$("lobby").classList.add("hidden");$("game").classList.add("hidden");
  $("home").classList.remove("hidden");renderHome();heartbeat();
  if(homeTimer)clearInterval(homeTimer);
  homeTimer=setInterval(()=>{if(!$("home").classList.contains("hidden"))renderHome()},15000)}
 async function openRoom(code){if(homeTimer){clearInterval(homeTimer);homeTimer=null}
- stopPolling();room=code;placed.clear();selRack=-1;swapMode=false;swapSel.clear();rackOrder=[];lastMoveNo=-1;
+ stopPolling();room=code;placed.clear();selRack=-1;swapMode=false;swapSel.clear();rackOrder=[];rackOrderKey=null;rackSeen="";lastMoveNo=-1;
  const seat=seatFor(code);
  try{const j=await api("/state?room="+encodeURIComponent(code)+(seat?"&id="+seat.id:"")+"&presence=0");
   if(j.game&&seat&&j.game.you>=0){myId=seat.id;isHost=!!seat.host;S=j.game;lastMoveNo=S.moveNo;
@@ -1880,7 +1935,8 @@ window.addEventListener("pagehide",()=>{if(solOpen)solCollapse()});
 // Newest first. To add an entry, put one line at the top of CHANGELOG —
 // the 🪵 button shows a red dot until each player has opened the log
 // since the latest entry.
-const CHANGELOG=[{d:"Dec 22",t:"Muse added: tap a blank tile to choose its letter; softer woodgrain, easier on the eyes. (Pete's idea)"},
+const CHANGELOG=[{d:"Dec 22",t:"Muse added: drag rack tiles to rearrange them while you wait. (Pete's idea)"},
+ {d:"Dec 22",t:"Muse added: tap a blank tile to choose its letter; softer woodgrain, easier on the eyes. (Pete's idea)"},
  {d:"Dec 22",t:"Muse added: one click sends a solitaire card home to the ace pile. (Pete's idea)"},
  {d:"Dec 22",t:"Muse added: about 10,000 more real words to the dictionary. (Pete's idea)"},
 
