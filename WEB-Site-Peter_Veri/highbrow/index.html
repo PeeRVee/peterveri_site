@@ -1775,22 +1775,31 @@ function solTryMove(dst){if(!solSel)return false;
   solAfterMove(dst.to==="found");return true}
  return false}
 function solCardTap(src){if(Date.now()<solSuppressClick)return;
- // Tapping a destination pile's top card completes a selected move.
+ // Tapping a destination pile's top card completes a selected move —
+ // that wins over auto-home, so tap-tap to the tableau still works
+ // even when the destination card could itself go home.
  if(solSel){const dst=src.from==="tab"?{to:"tab",col:src.col}:null;
   const same=solSel.from===src.from&&
    (src.from==="waste"||(solSel.col===src.col&&solSel.idx===src.idx));
   if(dst&&!same&&solTryMove(dst))return;
   if(same){solSel=null;renderSol();return}}
+ // One click sends a playable card straight home to the ace pile
+ // (Pete's ask). Foundation wins over selecting: to play such a card
+ // to the tableau instead — or cheat the waste card back to the
+ // stock — drag it. Sequences and cards that can't go home simply
+ // select, as before.
+ if(solToFoundation(src))return;
  solSel=src;renderSol()}
 function solToFoundation(src){for(let i=0;i<4;i++)
  if(solMove(SOL,src,{to:"found",pile:i})){solSel=null;
   solAfterMove(true);return true}return false}
 // Dragging, same feel as the tiles: lift, follow, drop. A short press
-// is a tap (select); double-tap sends a card home if it can go.
+// is a tap: one click sends a playable card home to the ace pile,
+// otherwise it selects (see solCardTap).
 function solPointerDown(e,src){if(solDrag)return;
  if(e.pointerType==="mouse"&&e.button!==0)return;
  solDrag={src:src,x:e.clientX,y:e.clientY,active:false,ghost:null,
-  el:e.currentTarget,pointerId:e.pointerId,lastTap:0}}
+  el:e.currentTarget,pointerId:e.pointerId}}
 window.addEventListener("pointermove",e=>{
  if(!solDrag||e.pointerId!==solDrag.pointerId)return;
  const d=solDrag;
@@ -1807,13 +1816,7 @@ window.addEventListener("pointermove",e=>{
 window.addEventListener("pointerup",e=>{
  if(!solDrag||e.pointerId!==solDrag.pointerId)return;
  const d=solDrag;solDrag=null;
- if(!d.active){ // a tap: double-tap sends it home
-  const now=Date.now();
-  if(d.el.dataset.lastTap&&now-+d.el.dataset.lastTap<350){
-   d.el.dataset.lastTap="";
-   if(solToFoundation(d.src))solSuppressClick=now+400}
-  else d.el.dataset.lastTap=String(now);
-  return}
+ if(!d.active)return; // a tap: the click that follows handles it
  solSuppressClick=Date.now()+400;
  if(d.ghost)d.ghost.remove();
  const under=document.elementFromPoint(e.clientX,e.clientY);
@@ -1862,7 +1865,8 @@ window.addEventListener("pagehide",()=>{if(solOpen)solCollapse()});
 // Newest first. To add an entry, put one line at the top of CHANGELOG —
 // the 🪵 button shows a red dot until each player has opened the log
 // since the latest entry.
-const CHANGELOG=[{d:"Dec 22",t:"Muse added: about 10,000 more real words to the dictionary. (Pete's idea)"},
+const CHANGELOG=[{d:"Dec 22",t:"Muse added: one click sends a solitaire card home to the ace pile. (Pete's idea)"},
+ {d:"Dec 22",t:"Muse added: about 10,000 more real words to the dictionary. (Pete's idea)"},
 
  {d:"Dec 22",t:"Muse added: Talk to the developer 💡 — ideas credited in this log. (Pete's idea)"},
  {d:"Dec 22",t:"Muse added: Muse as a player, Gentle/Honest/Ruthless — and dictionary gardener. (Pete's idea)"},
