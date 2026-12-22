@@ -293,6 +293,25 @@ border:2px solid #c9a24b;border-radius:10px}
  overflow-wrap:break-word}
 @media (prefers-reduced-motion:reduce){
  .talkBubble{animation:none}#talkToast{transition:none}}
+/* Improvement log: 🪵 in the top corner, brief "Muse added:" entries */
+#logIcon{position:fixed;right:12px;top:12px;z-index:25;width:48px;height:48px;
+ font-size:27px;line-height:1;border-radius:50%;border:2px solid #c9a24b;cursor:pointer;
+ background:rgba(255,248,231,.95);box-shadow:0 4px 12px rgba(0,0,0,.45);padding:0}
+#logIcon .newDot{position:absolute;right:1px;top:1px;width:13px;height:13px;
+ border-radius:50%;background:#c94f30;border:2px solid #fff8e7;display:none}
+#logIcon.hasNew .newDot{display:block}
+#logPick{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;
+ align-items:center;justify-content:center;z-index:45;padding:12px}
+#logPick .inner{background:#fff8e7;color:#3a2716;border-radius:16px;padding:18px;
+ max-width:92vw;width:520px;max-height:92vh;overflow:auto}
+#logPick h2{margin:0 0 4px;font-size:24px}
+#logPick .hint{font-size:15px;opacity:.8;margin:0 0 10px}
+.logRow{display:flex;gap:10px;align-items:flex-start;padding:9px 0;
+ border-top:1px solid #e3cf9a;font-size:17px;line-height:1.35}
+.logRow .when{flex:0 0 auto;font-size:13px;font-weight:700;color:#7a5510;
+ background:#fdf3d8;border:1.5px solid #c9a24b;border-radius:999px;
+ padding:3px 9px;margin-top:1px;white-space:nowrap}
+#logCloseBtn{margin-top:14px}
 </style></head><body>
 <h1>HIGHBROW</h1><p class="sub">Pete's word table — no adverts, ever</p>
 <div class="wrap">
@@ -380,6 +399,13 @@ border:2px solid #c9a24b;border-radius:10px}
  <button class="big hidden" id="againBtn" style="max-width:420px;margin:0 auto">Play again — new table</button>
 </div>
 </div>
+<button id="logIcon" title="Improvement log" aria-label="Improvement log">🪵<span class="newDot"></span></button>
+<div id="logPick"><div class="inner">
+ <h2>🪵 Improvement log</h2>
+ <p class="hint">Everything added to Highbrow since the very first game, newest first.</p>
+ <div id="logList"></div>
+ <button class="big" id="logCloseBtn">Back to the table</button>
+</div></div>
 <button id="solIcon" class="hidden" title="♠" aria-label="Solitaire">♠️</button>
 <div id="solToast" role="status"></div>
 <div id="solOverlay" class="hidden"><div id="solPanel">
@@ -1493,4 +1519,43 @@ setInterval(()=>{const ic=$("solIcon");if(!ic)return;
 // Leaving the site ends the deal and the dollar total (both live only
 // in memory, scoped to this Highbrow game). Collapse politely.
 window.addEventListener("pagehide",()=>{if(solOpen)solCollapse()});
+
+// ---- Improvement log 🪵 ----
+// Newest first. To add an entry, put one line at the top of CHANGELOG —
+// the 🪵 button shows a red dot until each player has opened the log
+// since the latest entry.
+const CHANGELOG=[
+ {d:"Dec 22",t:"Muse added: this improvement log 🪵. (Pete's idea)"},
+ {d:"Dec 22",t:"Muse added: table talk — one-tap heckling and 140-character chat."},
+ {d:"Dec 22",t:"Muse added: something behind the ♠️. (Pete's idea)"},
+ {d:"Dec 22",t:"Muse added: Pause with reasons — timer stops, hourglass lies down. (Pete's idea)"},
+ {d:"Dec 21",t:"Muse added: drag tiles with snap; drop one on another to swap."},
+ {d:"Dec 21",t:"Muse added: Propose Word — starter approves, counts next game. (Pete's idea)"},
+ {d:"Dec 21",t:"Muse added: bigger dictionary, 200,000+ words, Canadian spellings."},
+ {d:"Dec 21",t:"Muse added: one-minute hourglass that flips at halfway. (Pete's idea)"},
+ {d:"Dec 21",t:"Muse added: 2-minute turns (optional per game)."},
+ {d:"Dec 21",t:"Muse added: presence dots — green here, yellow elsewhere, red gone. (Pete's idea)"},
+ {d:"Dec 21",t:"Muse added: My games shelf — many games, toggle between them."},
+ {d:"Dec 21",t:"Muse added: Highbrow itself. Wood board, house in the middle, no adverts ever."}];
+const LOG_VERSION=CHANGELOG.length+"|"+(CHANGELOG[0]?CHANGELOG[0].d+CHANGELOG[0].t:"");
+function logRefreshDot(){
+ $("logIcon").classList.toggle("hasNew",
+  safeGet("highbrow-log-seen")!==LOG_VERSION)}
+function openLog(){
+ const list=$("logList");list.innerHTML="";
+ for(const e of CHANGELOG){
+  const row=document.createElement("div");row.className="logRow";
+  const when=document.createElement("span");when.className="when";
+  when.textContent=e.d;
+  const what=document.createElement("span");what.textContent=e.t;
+  row.appendChild(when);row.appendChild(what);list.appendChild(row)}
+ $("logPick").style.display="flex";
+ safeSet("highbrow-log-seen",LOG_VERSION);logRefreshDot()}
+function closeLog(){$("logPick").style.display="none"}
+$("logIcon").onclick=openLog;
+$("logCloseBtn").onclick=closeLog;
+$("logPick").onclick=e=>{if(e.target===$("logPick"))closeLog()};
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape")closeLog()});
+logRefreshDot();
 </script></body></html>
