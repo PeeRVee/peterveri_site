@@ -172,6 +172,82 @@ border:2px solid #c9a24b;background:#fdf3d8;color:#3a2716;cursor:pointer}
 border:2px solid #c9a24b;border-radius:10px}
 #pauseCount{text-align:right;font-size:13px;opacity:.65;margin:2px 0 10px}
 .gameRow .badge.paused{background:#6b7f9e}
+/* Solitaire easter egg: discreet ace in the corner, felt overlay */
+#solIcon{position:fixed;right:12px;bottom:12px;z-index:20;width:46px;height:62px;
+ font-size:30px;line-height:1;border-radius:7px;border:2px solid #c9a24b;cursor:pointer;
+ background:linear-gradient(160deg,#fffdf4,#f3e9cf);color:#1a1a1a;
+ box-shadow:0 4px 12px rgba(0,0,0,.5);padding:0}
+#solIcon.dim{opacity:.5}
+#solIcon.shake{animation:solShake .3s ease-in-out}
+@keyframes solShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}
+ 75%{transform:translateX(4px)}}
+#solToast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:70;
+ background:#fff8e7;color:#3a2716;font-size:20px;font-weight:700;padding:12px 22px;
+ border-radius:999px;border:3px solid #c9a24b;box-shadow:0 8px 24px rgba(0,0,0,.5);
+ opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;white-space:nowrap}
+#solToast.show{opacity:1;transform:translate(-50%,0)}
+#solOverlay{position:fixed;inset:0;z-index:30;background:rgba(20,12,5,.72);
+ display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:10px}
+#solPanel{--solcw:min(10.8vw,74px);width:min(96vw,680px);margin:auto;
+ background:radial-gradient(700px 500px at 50% 20%,#2e6b3e,#1f4d2c 75%);
+ border:4px solid #c9a24b;border-radius:16px;padding:12px 12px 18px;
+ box-shadow:0 16px 44px rgba(0,0,0,.65);color:#fff8e7;position:relative}
+#solHead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#solHead .t{font-size:22px;font-weight:700;color:#f5d98b}
+#solDollars{font-size:20px;font-weight:700;background:rgba(0,0,0,.28);
+ border-radius:999px;padding:3px 14px}
+#solHead button{font:inherit;font-size:16px;padding:8px 14px;border-radius:10px;
+ border:0;cursor:pointer;background:rgba(255,248,231,.95);color:#3a2716;
+ box-shadow:0 3px 0 #7a5510}
+#solClose{margin-left:auto;font-weight:700}
+#solWarn{text-align:center;font-size:19px;font-weight:700;color:#ffb59d;
+ min-height:24px;margin:2px 0 6px}
+#solTop{display:flex;gap:8px;align-items:flex-start;margin-bottom:14px}
+.solGap{flex:1}
+.solSlot{width:var(--solcw);height:calc(var(--solcw)*1.4);flex:0 0 auto;
+ border:2px dashed rgba(255,248,231,.45);border-radius:8px;position:relative;
+ cursor:pointer;display:flex;align-items:center;justify-content:center}
+.solSlot.waste{width:calc(var(--solcw) + 32px);border-color:transparent;cursor:default}
+.solSlotLab{font-size:calc(var(--solcw)*.5);color:rgba(255,248,231,.55)}
+.solCard{width:var(--solcw);height:calc(var(--solcw)*1.4);border-radius:8px;
+ background:linear-gradient(160deg,#fffdf4,#f6ecd2);color:#1c1c1c;position:relative;
+ box-shadow:0 2px 5px rgba(0,0,0,.45);cursor:grab;touch-action:none;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex:0 0 auto}
+.solCard.red{color:#b02a20}
+.solCard .corner{position:absolute;top:3px;left:5px;font-weight:700;
+ font-size:calc(var(--solcw)*.3);line-height:1}
+.solCard .pip{position:absolute;inset:0;display:flex;align-items:center;
+ justify-content:center;font-size:calc(var(--solcw)*.62)}
+.solCard.back{cursor:pointer;background:
+ repeating-linear-gradient(45deg,#7a2e2e 0 6px,#8f3838 6px 12px);
+ border:3px solid #f3e9cf}
+.solCard.sel{outline:4px solid #f5d98b;transform:translateY(-5px)}
+.solSlot .solCard{position:absolute;left:0;top:0}
+.solSlot.waste .solCard{position:absolute;top:0}
+#solTab{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.solCol{position:relative;min-height:calc(var(--solcw)*1.4)}
+.solCol .solCard{position:absolute;left:0}
+.solCol .solSlot.empty{position:absolute;left:0;top:0;width:100%}
+.solGhost{position:fixed;z-index:65;pointer-events:none;
+ box-shadow:0 16px 28px rgba(0,0,0,.55);will-change:transform}
+#solBubble{position:absolute;left:50%;bottom:18px;transform:translate(-50%,10px);
+ max-width:88%;background:#fffdf4;color:#3a2716;font-size:18px;line-height:1.35;
+ padding:14px 18px;border-radius:18px;border:3px solid #c9a24b;text-align:center;
+ box-shadow:0 10px 26px rgba(0,0,0,.5);opacity:0;pointer-events:none;
+ transition:opacity .25s,transform .25s;z-index:5}
+#solBubble.show{opacity:1;transform:translate(-50%,0)}
+#solWin{position:absolute;inset:0;background:rgba(20,12,5,.55);z-index:6;
+ display:flex;align-items:center;justify-content:center;border-radius:12px}
+#solWin .inner{background:#fff8e7;color:#3a2716;border-radius:16px;padding:20px;
+ text-align:center;max-width:88%}
+#solWin h3{margin:0 0 14px;font-size:24px}
+#solWin button{font:inherit;font-size:19px;font-weight:700;padding:11px 22px;
+ margin:0 5px;border:0;border-radius:12px;cursor:pointer;
+ background:linear-gradient(#a8c686,#7ba05b);color:#fff;box-shadow:0 3px 0 #4e6b34}
+#solWin #solWinNo{background:#e8dcc0;color:#3a2716;box-shadow:0 3px 0 #b39b5e}
+@media (prefers-reduced-motion:reduce){
+ #solIcon.shake{animation:none}
+ #solToast,#solBubble{transition:none}}
 </style></head><body>
 <h1>HIGHBROW</h1><p class="sub">Pete's word table — no adverts, ever</p>
 <div class="wrap">
@@ -257,6 +333,23 @@ border:2px solid #c9a24b;border-radius:10px}
  <button class="big hidden" id="againBtn" style="max-width:420px;margin:0 auto">Play again — new table</button>
 </div>
 </div>
+<button id="solIcon" class="hidden" title="♠" aria-label="Solitaire">♠️</button>
+<div id="solToast" role="status"></div>
+<div id="solOverlay" class="hidden"><div id="solPanel">
+ <div id="solHead"><span class="t">♠ Solitaire</span>
+  <span id="solDollars">$0</span>
+  <button id="solNew">New deal</button>
+  <button id="solClose" aria-label="Back to Highbrow">✕</button></div>
+ <div id="solWarn" class="hidden"></div>
+ <div id="solTop"></div>
+ <div id="solTab"></div>
+ <div id="solBubble"></div>
+ <div id="solWin" class="hidden"><div class="inner">
+  <h3>You've won — start a new game?</h3>
+  <button id="solWinYes">New game</button>
+  <button id="solWinNo">Play it out</button>
+ </div></div>
+</div></div>
 <div id="pausePick"><div class="inner">
  <h2>Pause the game</h2>
  <p class="hint">The timer stops and your friend sees why. Tap a reason, or write your own.</p>
@@ -962,4 +1055,291 @@ document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>goHome());
     (j.game.players.length?" is":" are")+" at the table.</p>"}
   else goHome();
  }catch(e){goHome()}})();
+// ---- Solitaire easter egg (Pete's Palm Treo game, recreated) ----
+// A discreet ace of spades sits in the corner of the game screen. It
+// only opens while you are waiting for someone else (or while the game
+// is paused — nobody is waiting then). The moment it becomes your
+// turn, or the opponent's clock runs under five seconds, the cards
+// collapse back into the icon: no extra waiting, ever.
+//
+// Klondike, three-card draw, Vegas dollars: each deal costs $52, every
+// card home to a foundation pays $5, and the running total is kept on
+// this device across deals and visits. The deal itself lives only in
+// memory — leave the site and the next visit deals fresh.
+//
+// Pete's wrinkle, exactly as his Treo allowed: drag the top waste card
+// back onto the stock, one by one, to expose the card beneath and play
+// it. Click the stock again and only the returned card(s) flip back up,
+// then it goes in threes again. Foundations are locked — once a card
+// goes home it cannot be dragged back. Some responsibility, even while
+// cheating yourself.
+// SOL-CORE-START (pure logic, no DOM — simulated in tests)
+const SOL_SUITS=["♠","♥","♦","♣"]; // spades hearts diamonds clubs
+function solRed(c){return c.s===1||c.s===2}
+function solDeck(){const d=[];for(let s=0;s<4;s++)for(let r=1;r<=13;r++)
+ d.push({s:s,r:r,up:false});return d}
+function solShuffle(d,rng){rng=rng||Math.random;
+ for(let i=d.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));
+  const t=d[i];d[i]=d[j];d[j]=t}return d}
+function solDeal(rng){const d=solShuffle(solDeck(),rng);const tab=[];
+ for(let c=0;c<7;c++){const col=[];for(let i=0;i<=c;i++)col.push(d.pop());
+  col[col.length-1].up=true;tab.push(col)}
+ return{stock:d,waste:[],found:[[],[],[],[]],tab:tab,
+  returnedPending:0,wonPrompted:false,complete:false}}
+// Draw: normally three. After cheat-returns, the next draw flips
+// exactly the returned card(s) back up — only the jack — and then
+// threes resume. Empty stock recycles the waste for another pass.
+function solDraw(g){if(!g.stock.length){
+  if(!g.waste.length)return 0;
+  g.stock=g.waste.reverse().map(c=>({s:c.s,r:c.r,up:false}));
+  g.waste=[];g.returnedPending=0;return 0}
+ const n=g.returnedPending>0?Math.min(g.returnedPending,g.stock.length)
+  :Math.min(3,g.stock.length);
+ g.returnedPending=0;
+ for(let i=0;i<n;i++){const c=g.stock.pop();c.up=true;g.waste.push(c)}
+ return n}
+// The cheat: top waste card back onto the stock, face down, one by one.
+function solCheatReturn(g){if(!g.waste.length)return false;
+ const c=g.waste.pop();c.up=false;g.stock.push(c);
+ g.returnedPending++;return true}
+function solCanTab(card,col){if(!col.length)return card.r===13;
+ const t=col[col.length-1];return t.up&&t.r===card.r+1&&solRed(t)!==solRed(card)}
+function solCanFound(card,pile){return card.r===pile.length+1&&
+ (pile.length===0||pile[0].s===card.s)}
+// src: {from:"waste"} | {from:"tab",col,idx}; dst: {to:"tab",col} |
+// {to:"found",pile}. Foundations are a one-way door: no src from them.
+function solMove(g,src,dst){let cards=null;
+ if(src.from==="waste"){if(!g.waste.length)return false;
+  cards=[g.waste[g.waste.length-1]]}
+ else if(src.from==="tab"){const col=g.tab[src.col];
+  if(src.idx<0||src.idx>=col.length||!col[src.idx].up)return false;
+  cards=col.slice(src.idx)}
+ else return false; // foundation cards stay home. Responsibility.
+ if(dst.to==="found"){if(cards.length!==1)return false;
+  if(!solCanFound(cards[0],g.found[dst.pile]))return false}
+ else if(dst.to==="tab"){if(src.from==="tab"&&src.col===dst.col)return false;
+  if(!solCanTab(cards[0],g.tab[dst.col]))return false}
+ else return false;
+ if(src.from==="waste")g.waste.pop();
+ else{g.tab[src.col].splice(src.idx);
+  const col=g.tab[src.col];
+  if(col.length&&!col[col.length-1].up)col[col.length-1].up=true}
+ if(dst.to==="found")g.found[dst.pile].push(cards[0]);
+ else g.tab[dst.col].push(...cards);
+ return true}
+function solFoundCount(g){return g.found.reduce((n,p)=>n+p.length,0)}
+function solComplete(g){return solFoundCount(g)===52}
+// "Down to the last few cards, very obviously won": nothing face down
+// left to discover and at least forty cards already home.
+function solObviouslyWon(g){if(solComplete(g))return true;
+ if(g.tab.some(col=>col.some(c=>!c.up)))return false;
+ return solFoundCount(g)>=40}
+// Timer conscience. Returns what the open solitaire must do:
+// "your-turn" (collapse now), "warn-10", "go-back" (collapse, <5s),
+// or null. Paused games never hurry anybody.
+function solTimerAction(o){if(o.over||o.phase!=="play")return "your-turn";
+ if(o.paused)return null;
+ if(o.myTurn)return "your-turn";
+ if(!o.timerOn||o.leftMs==null||!o.nextIsMe)return null;
+ if(o.leftMs<5000)return "go-back";
+ if(o.leftMs<10000)return "warn-10";
+ return null}
+// SOL-CORE-END
+
+let SOL=null,solOpen=false,solSel=null,solWarnedFor=null,solDealAt=0,
+ solBubbleTimer=null,solDrag=null,solSuppressClick=0;
+function solDollars(){const v=parseInt(safeGet("highbrow-sol-dollars")||"0",10);
+ return isNaN(v)?0:v}
+function solAddDollars(n){safeSet("highbrow-sol-dollars",String(solDollars()+n))}
+function solName(){const me=S&&S.you>=0?S.players[S.you]:null;
+ return me?me.name:($("pname").value.trim()||"Player")}
+function solAllowed(){return S&&S.phase==="play"&&!S.over&&
+ (S.paused||!myTurn())}
+function solNewDeal(){SOL=solDeal();solSel=null;solDealAt=Date.now();
+ solAddDollars(-52);renderSol()}
+function solToast(msg){const t=$("solToast");if(!t)return;
+ t.textContent=msg;t.classList.add("show");
+ clearTimeout(solToast._t);
+ solToast._t=setTimeout(()=>t.classList.remove("show"),3400)}
+function solCollapse(msg){if(!solOpen)return;solOpen=false;solSel=null;
+ $("solOverlay").classList.add("hidden");
+ if(msg)solToast(msg)}
+function solBubble(){const b=$("solBubble");if(!b)return;
+ b.textContent="You know, "+solName()+
+  ", when you cheat at Solitaire, you're only cheating yourself!";
+ b.classList.add("show");clearTimeout(solBubbleTimer);
+ solBubbleTimer=setTimeout(()=>b.classList.remove("show"),4200)}
+function solOpenGame(){
+ if(!solAllowed()){const ic=$("solIcon");
+  if(ic&&!hgReduced){ic.classList.remove("shake");void ic.offsetWidth;
+   ic.classList.add("shake")}
+  if(S&&S.phase==="play"&&!S.over&&myTurn()&&!S.paused)
+   solToast("Your turn — back to Highbrow");
+  return}
+ // Left paused over fifteen minutes: deal fresh on return.
+ const longPause=S.paused&&S.pausedAt&&
+  (Date.now()+clockOffset)-S.pausedAt>15*60000;
+ if(!SOL||(longPause&&solDealAt<S.pausedAt))solNewDeal();
+ solOpen=true;$("solOverlay").classList.remove("hidden");renderSol()}
+function solAfterMove(wasFoundation){
+ if(wasFoundation)solAddDollars(5);
+ renderSol();
+ if(!SOL)return;
+ if(solComplete(SOL)&&!SOL.complete){SOL.complete=true;solWinPrompt()}
+ else if(!SOL.wonPrompted&&solObviouslyWon(SOL))solWinPrompt()}
+function solWinPrompt(){const p=$("solWin");if(p)p.classList.remove("hidden")}
+function solCardEl(c,opts){opts=opts||{};const d=document.createElement("div");
+ const R=["","A","2","3","4","5","6","7","8","9","10","J","Q","K"][c.r];
+ if(!c.up){d.className="solCard back";return d}
+ d.className="solCard"+(solRed(c)?" red":"")+(opts.sel?" sel":"");
+ d.innerHTML='<span class="corner">'+R+SOL_SUITS[c.s]+'</span>'+
+  '<span class="pip">'+SOL_SUITS[c.s]+'</span>';
+ if(opts.src){d.dataset.src=JSON.stringify(opts.src);
+  d.onpointerdown=e=>solPointerDown(e,opts.src);
+  d.onclick=e=>{e.stopPropagation();solCardTap(opts.src)}}
+ return d}
+function renderSol(){if(!SOL)return;
+ $("solDollars").textContent=(solDollars()<0?"−$":"$")+
+  Math.abs(solDollars());
+ const top=$("solTop");top.innerHTML="";
+ // Stock (click to draw / recycle; drop or tap-selected waste = cheat)
+ const stock=document.createElement("div");stock.className="solSlot";
+ stock.dataset.drop=JSON.stringify({to:"stock"});
+ if(SOL.stock.length)stock.appendChild(solCardEl({s:0,r:1,up:false}));
+ else stock.innerHTML='<span class="solSlotLab">'+
+  (SOL.waste.length?"↻":"")+"</span>";
+ stock.title=SOL.stock.length?"Draw three":"Turn the pile over";
+ stock.onclick=()=>{if(Date.now()<solSuppressClick)return;
+  if(solSel&&solSel.from==="waste"){solDoCheat();return}
+  solSel=null;solDraw(SOL);solAfterMove(false)};
+ top.appendChild(stock);
+ // Waste: fan the last three, top one playable (and cheat-draggable)
+ const waste=document.createElement("div");waste.className="solSlot waste";
+ const fan=SOL.waste.slice(-3);
+ fan.forEach((c,i)=>{const el=solCardEl(c,
+   i===fan.length-1?{src:{from:"waste"},
+    sel:solSel&&solSel.from==="waste"}:{});
+  el.style.left=(i*16)+"px";waste.appendChild(el)});
+ waste.onclick=()=>{if(Date.now()<solSuppressClick)return;
+  if(SOL.waste.length)solCardTap({from:"waste"})};
+ top.appendChild(waste);
+ const gap=document.createElement("div");gap.className="solGap";
+ top.appendChild(gap);
+ SOL.found.forEach((pile,i)=>{const f=document.createElement("div");
+  f.className="solSlot";f.dataset.drop=JSON.stringify({to:"found",pile:i});
+  if(pile.length)f.appendChild(solCardEl(pile[pile.length-1]));
+  else f.innerHTML='<span class="solSlotLab">'+SOL_SUITS[i]+"</span>";
+  f.title="Home — locked once placed";
+  f.onclick=()=>{if(Date.now()<solSuppressClick)return;
+   solTryMove({to:"found",pile:i})};
+  top.appendChild(f)});
+ const tab=$("solTab");tab.innerHTML="";
+ SOL.tab.forEach((col,ci)=>{const cd=document.createElement("div");
+  cd.className="solCol";cd.dataset.drop=JSON.stringify({to:"tab",col:ci});
+  let y=0;
+  col.forEach((c,idx)=>{const el=solCardEl(c,c.up?
+    {src:{from:"tab",col:ci,idx:idx},
+     sel:solSel&&solSel.from==="tab"&&solSel.col===ci&&idx>=solSel.idx}:{});
+   el.style.top=y+"px";cd.appendChild(el);
+   y+=c.up?24:11});
+  cd.style.height="calc(var(--solcw)*1.4 + "+Math.max(0,y-24)+"px)";
+  if(!col.length){const slot=document.createElement("div");
+   slot.className="solSlot empty";slot.innerHTML=
+    '<span class="solSlotLab">K</span>';cd.appendChild(slot)}
+  cd.onclick=e=>{if(Date.now()<solSuppressClick)return;
+   if(e.target===cd||e.target.closest(".solSlot"))
+    solTryMove({to:"tab",col:ci})};
+  tab.appendChild(cd)});
+ const warn=$("solWarn");
+ if(warn&&!solWarnedFor)warn.classList.add("hidden")}
+function solDoCheat(){if(solCheatReturn(SOL)){solSel=null;
+ solBubble();renderSol()}}
+function solTryMove(dst){if(!solSel)return false;
+ const src=solSel;
+ if(solMove(SOL,src,dst)){solSel=null;
+  solAfterMove(dst.to==="found");return true}
+ return false}
+function solCardTap(src){if(Date.now()<solSuppressClick)return;
+ // Tapping a destination pile's top card completes a selected move.
+ if(solSel){const dst=src.from==="tab"?{to:"tab",col:src.col}:null;
+  const same=solSel.from===src.from&&
+   (src.from==="waste"||(solSel.col===src.col&&solSel.idx===src.idx));
+  if(dst&&!same&&solTryMove(dst))return;
+  if(same){solSel=null;renderSol();return}}
+ solSel=src;renderSol()}
+function solToFoundation(src){for(let i=0;i<4;i++)
+ if(solMove(SOL,src,{to:"found",pile:i})){solSel=null;
+  solAfterMove(true);return true}return false}
+// Dragging, same feel as the tiles: lift, follow, drop. A short press
+// is a tap (select); double-tap sends a card home if it can go.
+function solPointerDown(e,src){if(solDrag)return;
+ if(e.pointerType==="mouse"&&e.button!==0)return;
+ solDrag={src:src,x:e.clientX,y:e.clientY,active:false,ghost:null,
+  el:e.currentTarget,pointerId:e.pointerId,lastTap:0}}
+window.addEventListener("pointermove",e=>{
+ if(!solDrag||e.pointerId!==solDrag.pointerId)return;
+ const d=solDrag;
+ if(!d.active){if(!dragThreshold(e.clientX-d.x,e.clientY-d.y))return;
+  d.active=true;const r=d.el.getBoundingClientRect();
+  const g=d.el.cloneNode(true);g.className+=" solGhost";
+  g.style.width=r.width+"px";g.style.height=r.height+"px";
+  g.style.left="0";g.style.top="0";document.body.appendChild(g);
+  d.ghost=g;d.w=r.width;d.h=r.height;
+  try{d.el.setPointerCapture(d.pointerId)}catch(err){}}
+ e.preventDefault();
+ d.ghost.style.transform="translate("+(e.clientX-d.w/2)+"px,"+
+  (e.clientY-d.h/3)+"px) rotate(-2deg) scale(1.05)"});
+window.addEventListener("pointerup",e=>{
+ if(!solDrag||e.pointerId!==solDrag.pointerId)return;
+ const d=solDrag;solDrag=null;
+ if(!d.active){ // a tap: double-tap sends it home
+  const now=Date.now();
+  if(d.el.dataset.lastTap&&now-+d.el.dataset.lastTap<350){
+   d.el.dataset.lastTap="";
+   if(solToFoundation(d.src))solSuppressClick=now+400}
+  else d.el.dataset.lastTap=String(now);
+  return}
+ solSuppressClick=Date.now()+400;
+ if(d.ghost)d.ghost.remove();
+ const under=document.elementFromPoint(e.clientX,e.clientY);
+ const slot=under&&under.closest?under.closest("[data-drop]"):null;
+ if(!slot){renderSol();return}
+ let dst;try{dst=JSON.parse(slot.dataset.drop)}catch(err){return}
+ if(dst.to==="stock"){ // the cheat, by drag
+  if(d.src.from==="waste")solDoCheat();else renderSol();return}
+ solSel=d.src;
+ if(!solTryMove(dst)){solSel=null;renderSol()}});
+window.addEventListener("pointercancel",()=>{
+ if(solDrag&&solDrag.ghost)solDrag.ghost.remove();solDrag=null});
+$("solIcon").onclick=solOpenGame;
+$("solClose").onclick=()=>solCollapse();
+$("solNew").onclick=()=>{$("solWin").classList.add("hidden");solNewDeal()};
+$("solWinYes").onclick=()=>{$("solWin").classList.add("hidden");solNewDeal()};
+$("solWinNo").onclick=()=>{$("solWin").classList.add("hidden");
+ if(SOL)SOL.wonPrompted=true};
+// The conscience: watch the Highbrow table while the cards are out.
+setInterval(()=>{const ic=$("solIcon");if(!ic)return;
+ const inGame=S&&S.phase==="play"&&!$("game").classList.contains("hidden");
+ ic.classList.toggle("hidden",!inGame);
+ if(!inGame){if(solOpen)solCollapse();return}
+ ic.classList.toggle("dim",!solAllowed());
+ if(!solOpen)return;
+ const nextIsMe=S.players.length>1&&
+  (S.turn+1)%S.players.length===S.you;
+ const leftMs=S.timerMins&&S.turnDeadline&&!S.paused?
+  S.turnDeadline-(Date.now()+clockOffset):null;
+ const action=solTimerAction({over:S.over,phase:S.phase,
+  paused:!!S.paused,myTurn:myTurn(),timerOn:!!S.timerMins,
+  leftMs:leftMs,nextIsMe:nextIsMe});
+ if(action==="your-turn")solCollapse(S.over?null:"Your turn!");
+ else if(action==="go-back")solCollapse("Go back to Scrabble");
+ else if(action==="warn-10"){const w=$("solWarn");
+  if(w){w.textContent="Your turn in 10 seconds";
+   w.classList.remove("hidden")}solWarnedFor=S.turnDeadline}
+ else if(solWarnedFor&&solWarnedFor!==S.turnDeadline){
+  solWarnedFor=null;const w=$("solWarn");
+  if(w)w.classList.add("hidden")}},250);
+// Leaving the site ends the deal (it lives only in memory); the dollar
+// total is the one thing that persists. Collapse politely on the way.
+window.addEventListener("pagehide",()=>{if(solOpen)solCollapse()});
 </script></body></html>
