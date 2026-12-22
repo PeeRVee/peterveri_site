@@ -131,7 +131,7 @@ border-radius:12px;padding:12px;margin-top:14px;cursor:pointer}
  <label style="font-size:15px">…or use your own photo <input type="file" id="photoUp" accept="image/*"></label>
  <label class="timerChoice" id="timerChoice"><input type="checkbox" id="timerOn" checked>
   <span><span class="t">2-minute turns</span><br>
-  <span class="d">Take longer than two minutes and your turn passes. Untick for a slow game played over days.</span></span></label>
+  <span class="d">Take longer than two minutes and your turn passes. The one-minute hourglass flips at halfway to warn you. Untick for a slow game played over days.</span></span></label>
  <div style="height:12px"></div>
  <button class="big" id="goBtn">Create the game</button>
  <p style="text-align:center;margin:10px 0 0"><button class="forgetBtn" id="setupHomeBtn" style="font-size:16px">← My games</button></p>
@@ -150,7 +150,7 @@ border-radius:12px;padding:12px;margin-top:14px;cursor:pointer}
  <div class="players" id="players"></div>
  <div id="status"></div>
  <div id="timerWrap" class="hidden">
-  <svg id="hourglass" viewBox="0 0 40 64" role="img" aria-label="Turn hourglass">
+  <svg id="hourglass" viewBox="0 0 40 64" role="img" aria-label="One-minute hourglass — flips at halfway through the turn">
    <defs>
     <clipPath id="hgTopClip"><path d="M11 9 L29 9 C29 19 23 25 20 30 C17 25 11 19 11 9 Z"/></clipPath>
     <clipPath id="hgBotClip"><path d="M11 55 L29 55 C29 45 23 39 20 34 C17 39 11 45 11 55 Z"/></clipPath>
@@ -351,9 +351,18 @@ function chips(el){el.innerHTML=S.players.map((p,i)=>
   (p.presence==="green"?"On this board now":p.presence==="yellow"?"In Highbrow, on another board":"Not in Highbrow right now")+
   '"></span></div>').join("")}
 function myTurn(){return S&&S.phase==="play"&&S.turn===S.you&&!S.over}
-let hgDeadline=null,hgFrozenFrac=null,hgFlipUntil=0;
+let hgDeadline=null,hgFrozenFrac=null,hgFlipUntil=0,hgPrevLeftMs=null,hgHalfFor=null;
 const hgReduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
-function hgFrac(leftMs,totalMs){return Math.max(0,Math.min(1,leftMs/totalMs))}
+function hgFrac(leftMs,totalMs){const m=60000;
+ if(totalMs<=m)return Math.max(0,Math.min(1,leftMs/totalMs));
+ const f=leftMs>m?(leftMs-m)/m:leftMs/m;
+ return Math.max(0,Math.min(1,f))}
+let hgFlipSeq=0;
+function hgFlip(hg,frozenFrac,now){hgFrozenFrac=frozenFrac;hgFlipUntil=now+650;
+ const seq=++hgFlipSeq;
+ hg.classList.remove("flip");void hg.getBoundingClientRect();hg.classList.add("flip");
+ setTimeout(()=>{if(seq!==hgFlipSeq)return; // a newer flip owns the glass
+  hg.classList.remove("flip");hgFrozenFrac=null;updateTimer()},660)}
 function hgLevels(f){const topH=21*Math.sqrt(f),botH=21*Math.sqrt(1-f);
  return{topY:30-topH,topH:topH,botY:55-botH,botH:botH}}
 function drawHourglass(f){const L=hgLevels(f),t=$("hgSandTop"),b=$("hgSandBot"),st=$("hgStream");
@@ -364,7 +373,7 @@ function drawHourglass(f){const L=hgLevels(f),t=$("hgSandTop"),b=$("hgSandBot"),
   st.style.display=(f>0.001&&f<0.999)?"":"none"}}
 function updateTimer(){const w=$("timerWrap");if(!w)return;
  const show=S&&S.phase==="play"&&!S.over&&S.timerMins&&S.turnDeadline;
- w.classList.toggle("hidden",!show);if(!show){hgDeadline=null;return}
+ w.classList.toggle("hidden",!show);if(!show){hgDeadline=null;hgPrevLeftMs=null;hgHalfFor=null;return}
  const totalMs=S.timerMins*60000;
  const leftMs=S.turnDeadline-(Date.now()+clockOffset);
  const left=Math.max(0,Math.ceil(leftMs/1000));
@@ -374,13 +383,20 @@ function updateTimer(){const w=$("timerWrap");if(!w)return;
   (left<=30&&left>0?" — hurry!":"");
  w.classList.toggle("warn",left<=30);
  const now=Date.now();
- if(hgDeadline!==null&&S.turnDeadline!==hgDeadline&&S.turnDeadline>hgDeadline&&!hgReduced){
-  const hg=$("hourglass");
-  hgFrozenFrac=hgFrac(hgDeadline-(now+clockOffset),totalMs);
-  hgFlipUntil=now+650;
-  hg.classList.remove("flip");void hg.getBoundingClientRect();hg.classList.add("flip");
-  setTimeout(()=>{hg.classList.remove("flip");hgFrozenFrac=null;updateTimer()},660);}
- hgDeadline=S.turnDeadline;
+ if(hgDeadline!==null&&S.turnDeadline!==hgDeadline){
+  // New turn: reset halfway tracking so the two flips never fight.
+  hgHalfFor=null;hgPrevLeftMs=null;
+  if(S.turnDeadline>hgDeadline&&!hgReduced)
+   hgFlip($("hourglass"),hgFrac(hgDeadline-(now+clockOffset),totalMs),now);}
+ else if(hgDeadline===null&&leftMs<=60000){
+  hgHalfFor=S.turnDeadline; // joined in second minute: show level, no flip
+ }
+ else if(hgHalfFor!==S.turnDeadline&&hgPrevLeftMs!==null&&
+   hgPrevLeftMs>60000&&leftMs<=60000){
+  hgHalfFor=S.turnDeadline; // halfway crossed: flip once, the warning itself
+  if(!hgReduced&&leftMs>55000&&now>=hgFlipUntil)
+   hgFlip($("hourglass"),0,now);}
+ hgDeadline=S.turnDeadline;hgPrevLeftMs=leftMs;
  drawHourglass(hgFrozenFrac!==null&&now<hgFlipUntil?hgFrozenFrac:hgFrac(leftMs,totalMs));
  if(leftMs<=0&&!busy)poll();}
 setInterval(updateTimer,250);
