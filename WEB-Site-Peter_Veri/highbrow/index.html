@@ -88,13 +88,25 @@ background:rgba(255,248,231,.95);color:#3a2716;cursor:pointer;box-shadow:0 2px 0
 box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 1px 2px rgba(0,0,0,.35)}
 .presDot.green{background:#4e9a3d}
 .presDot.yellow{background:#e3b505}
-#timerWrap{max-width:420px;margin:2px auto 4px;text-align:center}
-#timerText{font-size:17px;color:#f5d98b;min-height:22px}
-#timerBarOuter{height:8px;border-radius:99px;background:rgba(255,248,231,.25);overflow:hidden}
-#timerBar{height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#a8c686,#7ba05b);transition:width .5s linear}
+#timerWrap{max-width:420px;margin:2px auto 4px;display:flex;align-items:center;
+justify-content:center;gap:10px}
+#timerWrap.hidden{display:none}
+#timerText{font-size:17px;color:#f5d98b;min-height:22px;white-space:nowrap}
+#hourglass{flex:0 0 auto;width:34px;height:54px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+#hourglass .sand{fill:#e8b64c}
+#hourglass .stream{stroke:#e8b64c;stroke-width:1.6;stroke-linecap:round;
+stroke-dasharray:2.5 2.5;animation:sandFall .35s linear infinite}
+@keyframes sandFall{to{stroke-dashoffset:-5}}
+#hourglass.flip{animation:hgFlip .65s ease-in-out}
+@keyframes hgFlip{from{transform:rotate(0deg)}to{transform:rotate(180deg)}}
 #timerWrap.warn #timerText{color:#ffb59d}
-#timerWrap.warn #timerBar{background:linear-gradient(90deg,#e07a5f,#c94f30);animation:timerPulse 1s infinite}
-@keyframes timerPulse{0%,100%{opacity:1}50%{opacity:.55}}
+#timerWrap.warn #hourglass .sand{fill:#d96a4a}
+#timerWrap.warn #hourglass .stream{stroke:#d96a4a}
+#timerWrap.warn #hourglass{animation:timerPulse 1s infinite}
+@keyframes timerPulse{0%,100%{opacity:1}50%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){
+#hourglass .stream{display:none}
+#hourglass.flip,#timerWrap.warn #hourglass{animation:none}}
 .timerChoice{display:flex;gap:10px;align-items:flex-start;background:#fdf3d8;border:2px solid #c9a24b;
 border-radius:12px;padding:12px;margin-top:14px;cursor:pointer}
 .timerChoice input{width:24px;height:24px;margin-top:2px;flex:0 0 auto;accent-color:#7ba05b}
@@ -137,8 +149,27 @@ border-radius:12px;padding:12px;margin-top:14px;cursor:pointer}
  <div class="homeBar"><button class="homeBtn" data-home="1">⌂ My games</button></div>
  <div class="players" id="players"></div>
  <div id="status"></div>
- <div id="timerWrap" class="hidden"><div id="timerText"></div>
-  <div id="timerBarOuter"><div id="timerBar"></div></div></div>
+ <div id="timerWrap" class="hidden">
+  <svg id="hourglass" viewBox="0 0 40 64" role="img" aria-label="Turn hourglass">
+   <defs>
+    <clipPath id="hgTopClip"><path d="M11 9 L29 9 C29 19 23 25 20 30 C17 25 11 19 11 9 Z"/></clipPath>
+    <clipPath id="hgBotClip"><path d="M11 55 L29 55 C29 45 23 39 20 34 C17 39 11 45 11 55 Z"/></clipPath>
+    <linearGradient id="hgWood" x1="0" y1="0" x2="0" y2="1">
+     <stop offset="0" stop-color="#9a6a35"/><stop offset="1" stop-color="#6e451c"/></linearGradient>
+   </defs>
+   <rect x="6" y="2" width="28" height="6" rx="2" fill="url(#hgWood)" stroke="#c9a24b" stroke-width="1.4"/>
+   <rect x="6" y="56" width="28" height="6" rx="2" fill="url(#hgWood)" stroke="#c9a24b" stroke-width="1.4"/>
+   <rect x="7.5" y="8" width="3" height="48" rx="1.5" fill="#c9a24b"/>
+   <rect x="29.5" y="8" width="3" height="48" rx="1.5" fill="#c9a24b"/>
+   <path d="M11 9 L29 9 C29 19 23 25 20 30 C17 25 11 19 11 9 Z" fill="rgba(255,248,231,.18)"/>
+   <path d="M11 55 L29 55 C29 45 23 39 20 34 C17 39 11 45 11 55 Z" fill="rgba(255,248,231,.18)"/>
+   <g clip-path="url(#hgTopClip)"><rect id="hgSandTop" class="sand" x="10" y="9" width="20" height="21"/></g>
+   <g clip-path="url(#hgBotClip)"><rect id="hgSandBot" class="sand" x="10" y="55" width="20" height="0"/></g>
+   <line id="hgStream" class="stream" x1="20" y1="31" x2="20" y2="54"/>
+   <path d="M11 9 L29 9 C29 19 23 25 20 30 C17 25 11 19 11 9 Z" fill="none" stroke="#e9cf8f" stroke-width="1.2"/>
+   <path d="M11 55 L29 55 C29 45 23 39 20 34 C17 39 11 45 11 55 Z" fill="none" stroke="#e9cf8f" stroke-width="1.2"/>
+  </svg>
+  <div id="timerText"></div></div>
  <div id="lastMove"></div>
  <div id="board"></div>
  <div id="preview"></div>
@@ -320,19 +351,39 @@ function chips(el){el.innerHTML=S.players.map((p,i)=>
   (p.presence==="green"?"On this board now":p.presence==="yellow"?"In Highbrow, on another board":"Not in Highbrow right now")+
   '"></span></div>').join("")}
 function myTurn(){return S&&S.phase==="play"&&S.turn===S.you&&!S.over}
+let hgDeadline=null,hgFrozenFrac=null,hgFlipUntil=0;
+const hgReduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+function hgFrac(leftMs,totalMs){return Math.max(0,Math.min(1,leftMs/totalMs))}
+function hgLevels(f){const topH=21*Math.sqrt(f),botH=21*Math.sqrt(1-f);
+ return{topY:30-topH,topH:topH,botY:55-botH,botH:botH}}
+function drawHourglass(f){const L=hgLevels(f),t=$("hgSandTop"),b=$("hgSandBot"),st=$("hgStream");
+ if(!t||!b)return;
+ t.setAttribute("y",L.topY.toFixed(2));t.setAttribute("height",L.topH.toFixed(2));
+ b.setAttribute("y",L.botY.toFixed(2));b.setAttribute("height",L.botH.toFixed(2));
+ if(st){st.setAttribute("y2",Math.max(34,L.botY).toFixed(2));
+  st.style.display=(f>0.001&&f<0.999)?"":"none"}}
 function updateTimer(){const w=$("timerWrap");if(!w)return;
  const show=S&&S.phase==="play"&&!S.over&&S.timerMins&&S.turnDeadline;
- w.classList.toggle("hidden",!show);if(!show)return;
+ w.classList.toggle("hidden",!show);if(!show){hgDeadline=null;return}
+ const totalMs=S.timerMins*60000;
  const leftMs=S.turnDeadline-(Date.now()+clockOffset);
  const left=Math.max(0,Math.ceil(leftMs/1000));
  const mm=Math.floor(left/60),ss=String(left%60).padStart(2,"0");
  const cur=S.players[S.turn];
  $("timerText").textContent=(myTurn()?"Your time: ":((cur?cur.name:"")+"'s time: "))+mm+":"+ss+
   (left<=30&&left>0?" — hurry!":"");
- $("timerBar").style.width=Math.max(0,Math.min(100,leftMs/(S.timerMins*60000)*100))+"%";
  w.classList.toggle("warn",left<=30);
+ const now=Date.now();
+ if(hgDeadline!==null&&S.turnDeadline!==hgDeadline&&S.turnDeadline>hgDeadline&&!hgReduced){
+  const hg=$("hourglass");
+  hgFrozenFrac=hgFrac(hgDeadline-(now+clockOffset),totalMs);
+  hgFlipUntil=now+650;
+  hg.classList.remove("flip");void hg.getBoundingClientRect();hg.classList.add("flip");
+  setTimeout(()=>{hg.classList.remove("flip");hgFrozenFrac=null;updateTimer()},660);}
+ hgDeadline=S.turnDeadline;
+ drawHourglass(hgFrozenFrac!==null&&now<hgFlipUntil?hgFrozenFrac:hgFrac(leftMs,totalMs));
  if(leftMs<=0&&!busy)poll();}
-setInterval(updateTimer,500);
+setInterval(updateTimer,250);
 function myRack(){const me=S.players[S.you];return me&&me.rack?me.rack:[]}
 function rememberPubKey(){if(!S||!room||S.you<0)return;
  const me=S.players[S.you];if(!me||!me.pubKey)return;
