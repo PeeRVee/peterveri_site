@@ -233,6 +233,7 @@ border:2px solid #c9a24b;border-radius:10px}
  <div id="pauseBanner" class="hidden">
   <div class="who" id="pauseWho"></div>
   <div class="why" id="pauseWhy"></div>
+  <div class="note" id="pauseTurn"></div>
   <div class="note">Timer stopped — nobody loses a turn. Either of you can resume.</div>
   <button id="resumeBtn">▶ Resume game</button>
  </div>
@@ -581,7 +582,8 @@ function render(){if(!S)return;rememberPubKey();
  if(pb){const showPause=!!S.paused&&S.phase==="play"&&!S.over;
   pb.classList.toggle("hidden",!showPause);
   if(showPause){$("pauseWho").textContent="❚❚ "+(S.pausedByName||"Someone")+" paused";
-   $("pauseWhy").textContent=S.pauseReason||"Taking a break"}}
+   $("pauseWhy").textContent=S.pauseReason||"Taking a break";
+   $("pauseTurn").textContent=cur?(myTurn()?"Your turn when you resume.":cur.name+"'s turn when you resume."):""}}
  $("board").classList.toggle("paused",!!S.paused);
  $("rack").classList.toggle("paused",!!S.paused);
  $("lastMove").textContent=(S.lastMove||"")+"   ·   "+S.bagCount+" tiles in the bag";
