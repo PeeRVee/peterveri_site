@@ -1063,9 +1063,10 @@ document.querySelectorAll("[data-home]").forEach(b=>b.onclick=()=>goHome());
 // collapse back into the icon: no extra waiting, ever.
 //
 // Klondike, three-card draw, Vegas dollars: each deal costs $52, every
-// card home to a foundation pays $5, and the running total is kept on
-// this device across deals and visits. The deal itself lives only in
-// memory — leave the site and the next visit deals fresh.
+// card home to a foundation pays $5. The running total belongs to the
+// current Highbrow game only — it resets when you enter a different
+// game, so nobody leaves feeling in debt. The deal itself lives only
+// in memory — leave the site and the next visit deals fresh.
 //
 // Pete's wrinkle, exactly as his Treo allowed: drag the top waste card
 // back onto the stock, one by one, to expose the card beneath and play
@@ -1147,15 +1148,25 @@ function solTimerAction(o){if(o.over||o.phase!=="play")return "your-turn";
 // SOL-CORE-END
 
 let SOL=null,solOpen=false,solSel=null,solWarnedFor=null,solDealAt=0,
- solBubbleTimer=null,solDrag=null,solSuppressClick=0;
-function solDollars(){const v=parseInt(safeGet("highbrow-sol-dollars")||"0",10);
- return isNaN(v)?0:v}
-function solAddDollars(n){safeSet("highbrow-sol-dollars",String(solDollars()+n))}
+ solBubbleTimer=null,solDrag=null,solSuppressClick=0,
+ solTotal=0,solTotalRoom=null;
+// The dollar total is scoped to the current Highbrow game: entering a
+// different room (a new game, or play-again's fresh room) resets it to
+// zero and discards any deal from the old game, so the first deal in
+// the new game starts clean. Re-entering the same room within the
+// session keeps the total. Nothing persists in localStorage — the
+// loser never leaves feeling in debt.
+try{localStorage.removeItem("highbrow-sol-dollars")}catch(e){}
+function solScope(){if(solTotalRoom===room)return;
+ solTotalRoom=room;solTotal=0;SOL=null;solSel=null;
+ const p=$("solWin");if(p)p.classList.add("hidden")}
+function solDollars(){return solTotal}
+function solAddDollars(n){solTotal+=n}
 function solName(){const me=S&&S.you>=0?S.players[S.you]:null;
  return me?me.name:($("pname").value.trim()||"Player")}
 function solAllowed(){return S&&S.phase==="play"&&!S.over&&
  (S.paused||!myTurn())}
-function solNewDeal(){SOL=solDeal();solSel=null;solDealAt=Date.now();
+function solNewDeal(){solScope();SOL=solDeal();solSel=null;solDealAt=Date.now();
  solAddDollars(-52);renderSol()}
 function solToast(msg){const t=$("solToast");if(!t)return;
  t.textContent=msg;t.classList.add("show");
@@ -1176,6 +1187,7 @@ function solOpenGame(){
   if(S&&S.phase==="play"&&!S.over&&myTurn()&&!S.paused)
    solToast("Your turn — back to Highbrow");
   return}
+ solScope(); // a different Highbrow game: total (and deal) reset
  // Left paused over fifteen minutes: deal fresh on return.
  const longPause=S.paused&&S.pausedAt&&
   (Date.now()+clockOffset)-S.pausedAt>15*60000;
@@ -1339,7 +1351,7 @@ setInterval(()=>{const ic=$("solIcon");if(!ic)return;
  else if(solWarnedFor&&solWarnedFor!==S.turnDeadline){
   solWarnedFor=null;const w=$("solWarn");
   if(w)w.classList.add("hidden")}},250);
-// Leaving the site ends the deal (it lives only in memory); the dollar
-// total is the one thing that persists. Collapse politely on the way.
+// Leaving the site ends the deal and the dollar total (both live only
+// in memory, scoped to this Highbrow game). Collapse politely.
 window.addEventListener("pagehide",()=>{if(solOpen)solCollapse()});
 </script></body></html>
