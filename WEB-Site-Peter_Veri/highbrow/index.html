@@ -323,7 +323,7 @@ async function api(path,body){const r=await fetch(API+path,body?{method:"POST",
  headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
  const j=await r.json().catch(()=>({}));
  if(j.game&&j.game.serverNow)clockOffset=j.game.serverNow-Date.now();
- if(!r.ok){const e=new Error(j.error||("HTTP "+r.status));e.game=j.game||null;throw e}return j}
+ if(!r.ok){const e=new Error(j.error||("HTTP "+r.status));e.game=j.game||null;e.badWord=j.badWord||null;throw e}return j}
 
 // ---- Dictionary additions + proposals ----
 // Approved words live at the table (all games). A proposed word earns no
@@ -331,6 +331,14 @@ async function api(path,body){const r=await fetch(API+path,body?{method:"POST",
 // something else, and the game starter reviews proposals after the game
 // (or anytime from My games). Once added, the word counts in future games.
 const proposedHere=new Set();
+// "Propose Word" appears only after a submitted play is rejected as
+// not-in-dictionary — never while tiles are being placed. It is tied to
+// the exact tile arrangement submitted; changing tiles, taking them back,
+// or the turn moving on clears it, so it must be submitted again to return.
+let submittedBadWord=null,submittedBadKey=null;
+function placedKey(){return [...placed.values()]
+ .map(p=>p.r+","+p.c+":"+p.l+(p.blank?"_":"")).sort().join("|")}
+function clearSubmittedBad(){submittedBadWord=null;submittedBadKey=null}
 async function loadAdditions(){
  try{const j=await api("/dictionary?room=__dictionary");
   let grew=false;
@@ -342,9 +350,7 @@ async function proposeWord(word){
  const btn=$("proposeBtn");if(btn)btn.disabled=true;
  try{await api("/propose?room="+encodeURIComponent(room),{id:myId,word:word.toLowerCase()});
   proposedHere.add(word.toUpperCase());
-  const box=$("proposeBox");
-  if(box)box.innerHTML='<div class="note">Proposed \u2713 \u2014 '+esc(word.toUpperCase())+
-   ' is recorded. No points this game; the game starter reviews it after the game, and if added it counts in future games.</div>';
+  renderPreview(); // swaps the button for a plain "Proposed."
  }catch(e){alert(e.message);if(btn)btn.disabled=false}}
 async function reviewWord(code,seatId,word,decision,btn){
  if(btn)btn.disabled=true;
@@ -392,7 +398,10 @@ $("startBtn").onclick=()=>act("start");
 async function act(action,extra={}){if(busy)return;busy=true;render();
  try{const j=await api("/act?room="+encodeURIComponent(room),{id:myId,action,...extra});
   S=j.game;placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=S.moveNo;
- }catch(e){if(e.game){S=e.game;placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=S.moveNo}
+ }catch(e){if(e.game){S=e.game;placed.clear();selRack=-1;swapMode=false;swapSel.clear();lastMoveNo=S.moveNo;clearSubmittedBad()}
+  else if(action==="play"&&e.badWord&&placed.size){
+   // Server rejected a submitted word the local preview accepted.
+   submittedBadWord=e.badWord;submittedBadKey=placedKey()}
   alert(e.message)}busy=false;render()}
 let pollTimer=null;
 // Presence heartbeat: every seat key on this device + where we are now
@@ -529,23 +538,26 @@ function renderRack(){const rack=myRack();
    else selRack=selRack===i?-1:i;render()};
   el.appendChild(b)})}
 function renderPreview(){const el=$("preview");const box=$("proposeBox");
- if(!placed.size){el.textContent=myTurn()?"Tap a tile, then tap a square.":"";if(box)box.innerHTML="";return}
+ if(!placed.size){clearSubmittedBad();
+  el.textContent=myTurn()?"Tap a tile, then tap a square.":"";
+  if(box){box.innerHTML="";box.dataset.state=""}return}
  const tiles=[...placed.values()].map(p=>({r:p.r,c:p.c,l:p.l,blank:p.blank}));
  const v=validatePlay(S.board,myRack(),tiles);
  el.textContent=v.error?v.error:(v.words.join(" + ")+" = "+v.score+" points"+(v.bingo?" (bingo!)":""));
- $("playBtn").disabled=!myTurn()||!!v.error;
- if(box){box.innerHTML="";
-  if(v.badWord&&myTurn()){
-   if(proposedHere.has(v.badWord)){
-    box.innerHTML='<div class="note">Proposed \u2713 \u2014 '+esc(v.badWord)+
-     ' is recorded for the game starter to review after the game.</div>';
-   }else{
+ // A dictionary-only rejection can still be submitted (Play word): that
+ // submit is what reveals "Propose Word". Other errors stay unsubmittable.
+ $("playBtn").disabled=!myTurn()||(!!v.error&&!v.badWord);
+ if(!myTurn()||submittedBadKey!==placedKey())clearSubmittedBad();
+ if(box){const state=!submittedBadWord?"":
+   (proposedHere.has(submittedBadWord)?"proposed:":"button:")+submittedBadWord;
+  if(box.dataset.state!==state){box.dataset.state=state;box.innerHTML="";
+   if(state.startsWith("proposed:"))
+    box.innerHTML='<div class="note">Proposed.</div>';
+   else if(state){const word=submittedBadWord;
     const b=document.createElement("button");b.className="proposeBtn";b.id="proposeBtn";
-    b.textContent="Propose "+v.badWord+" for the dictionary";
-    b.onclick=()=>proposeWord(v.badWord);
-    const note=document.createElement("div");note.className="note";
-    note.textContent="No points this game \u2014 play something else. If the game starter adds it after the game, it counts in future games.";
-    box.appendChild(b);box.appendChild(note);}}}}
+    b.textContent="Propose Word";
+    b.onclick=()=>proposeWord(word);
+    box.appendChild(b)}}}}
 function squareTap(r,c){if(!myTurn())return;
  const k=r+","+c;
  if(placed.has(k)){placed.delete(k);render();return}
@@ -560,7 +572,12 @@ for(let i=0;i<26;i++){const L=String.fromCharCode(65+i);const b=document.createE
    {r:pendingBlank.r,c:pendingBlank.c,l:L,blank:true,rackIdx:pendingBlank.rackIdx});
    pendingBlank=null;selRack=-1;render()}};
  $("blankGrid").appendChild(b)}
-$("playBtn").onclick=()=>act("play",{tiles:[...placed.values()].map(p=>({r:p.r,c:p.c,l:p.l,blank:p.blank}))});
+$("playBtn").onclick=()=>{if(!myTurn()||!placed.size)return;
+ const tiles=[...placed.values()].map(p=>({r:p.r,c:p.c,l:p.l,blank:p.blank}));
+ const v=validatePlay(S.board,myRack(),tiles);
+ if(v.badWord){submittedBadWord=v.badWord;submittedBadKey=placedKey();render();return}
+ if(v.error){clearSubmittedBad();render();return}
+ clearSubmittedBad();act("play",{tiles})};
 $("recallBtn").onclick=()=>{placed.clear();selRack=-1;render()};
 $("shuffleBtn").onclick=()=>{for(let i=rackOrder.length-1;i>0;i--){
  const j=Math.floor(Math.random()*(i+1));[rackOrder[i],rackOrder[j]]=[rackOrder[j],rackOrder[i]]}renderRack()};
