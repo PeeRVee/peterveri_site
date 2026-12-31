@@ -15,6 +15,8 @@ h2{font-size:clamp(30px,5vw,54px);margin:8px;text-shadow:0 4px 20px #000;font-we
 .tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px}
 .tabs button,.knob{cursor:pointer;border:2px solid #d8b36a;background:linear-gradient(#3a2410,#160d05);color:#f5d99a;border-radius:999px;padding:10px 16px;font-weight:800;letter-spacing:.06em}
 .tabs button.on{background:linear-gradient(#ffe9a8,#b8862f);color:#241505}
+.helpdesk{display:inline-block;margin:6px auto 18px;padding:12px 54px;border-radius:14px;border:3px solid #ffe9a8;background:linear-gradient(160deg,#fff2b8,#d8a94e 35%,#8a6420 55%,#f5d99a 78%,#7a5214);color:#241505;font-size:clamp(26px,4vw,42px);font-weight:900;letter-spacing:.32em;text-indent:.32em;text-shadow:0 1px #fff8,0 -1px #5a3d0d;box-shadow:0 18px 40px #000c,inset 0 2px 6px #fff,inset 0 -8px 16px #5a3d0d88;position:relative}
+.helpdesk:before,.helpdesk:after{content:"✦";position:absolute;top:50%;transform:translateY(-50%);font-size:.55em;letter-spacing:0;text-indent:0}.helpdesk:before{left:16px}.helpdesk:after{right:16px}
 .stage{perspective:1400px;display:flex;align-items:center;justify-content:center;gap:18px}
 .rolodex{width:min(820px,94vw);position:relative;padding:64px 34px 58px;background:linear-gradient(160deg,#6b451d,#211105 45%,#120a03 70%,#5a3a18);border:3px solid #d8b36a;border-radius:34px;box-shadow:0 40px 90px #000e,inset 0 2px #ffe9a8,inset 0 -18px 30px #000}
 .rolodex:before{content:"";position:absolute;left:18px;right:18px;top:38px;height:14px;border-radius:99px;background:linear-gradient(#fff2b8,#b8862f 45%,#5a3d0d);box-shadow:0 4px 10px #000c;z-index:6}
@@ -48,6 +50,7 @@ footer{bottom:10px;padding:8px 16px;text-align:center;font-size:11px;color:#333}
 <div class="moving">Let’s get your property <b>MOVING</b></div>
 <div class="review"><a href="https://peterveri.com/review" target="_blank" rel="noopener" title="Review Peter Veri"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQgAAAEIAQAAAACLjVdSAAABEElEQVR42u1Zyw7DMAxC+/9/Zo8aTLdD76NZ1VVWTggDccCrhXtH9w4c6/X5eQOnKh+4Wv+0AwJt0BAUrjbiIXa8Hx6YuFqMB6dLGN1TzQ81SlZ79YNf+NTqx/pL/mr9xdYL/Z/KfXjIXRjaIYZU4jFBjGO5CM8t9ReRRESZbFuqHyIErB+mSanfwuFUhLGkVvpLZFOd6nr7Rd0hZbWMNOd12ldMkup+gSyWWIRa8bB8ZIafpunMHxZR2G6BWj3NVonEXps/HNcdxDaaFJ9vd1IWh7ve+UeYLtZleudjE0VAdvMj5qfMmRC67xu4w6Htner7hvMFTC8/Rjp2JhSRpNdfmPd02za1+eO+3793/KwnwC0eznQmVcMAAAAASUVORK5CYII=" alt="QR code — review Peter Veri"></a><br>Scan to Review Peter Here</div></header>
 <main><h2>Need some help…?</h2><div class="host" id="host"></div><div class="tabs" id="tabs"></div>
+<div class="helpdesk">HELP DESK</div>
 <div class="stage"><button class="knob" id="prev">◀<br>TURN<br>BACK</button>
 <div class="rolodex"><div class="peek top1" id="peek2"></div><div class="peek top2" id="peek1"></div><div class="card" id="card"></div><div class="peek bot" id="peekNext"></div></div>
 <button class="knob" id="next">TURN<br>▶<br>NEXT</button></div>
