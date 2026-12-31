@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Need some help…? — Peter Veri Rolodex</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Montserrat,Arial,sans-serif;color:#fff;min-height:100vh;background:#120b06 url(bellagio-desk.jpg) center/cover fixed}
+body:before{content:"";position:fixed;inset:0;background:linear-gradient(#0009,#0003 35%,#000a);z-index:0}
+header,footer{position:fixed;left:50%;transform:translateX(-50%);width:min(1060px,96vw);z-index:20;background:rgba(255,255,255,.96);color:#112F23;border-radius:18px;box-shadow:0 18px 50px #000c}
+header{top:10px;display:flex;align-items:center;gap:18px;padding:10px 22px}
+header img{width:92px;height:92px;border-radius:50%;object-fit:cover}
+header h1{margin:0;letter-spacing:.18em;font-weight:400;font-size:clamp(26px,4vw,44px)}
+header .sub{color:#4B7637;font-weight:700}header .phone{font-size:clamp(28px,4vw,42px);font-weight:800;line-height:1}
+header .moving{margin-left:auto;font-size:clamp(16px,2.4vw,24px)}header .moving b{font-style:italic}
+header .review{text-align:center;font-size:13px;font-weight:700}header canvas{width:92px;height:92px}
+main{position:relative;z-index:5;padding:175px 10px 95px;text-align:center}
+h2{font-size:clamp(30px,5vw,54px);margin:8px;text-shadow:0 4px 20px #000;font-weight:400}
+.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px}
+.tabs button,.knob{cursor:pointer;border:2px solid #d8b36a;background:linear-gradient(#3a2410,#160d05);color:#f5d99a;border-radius:999px;padding:10px 16px;font-weight:800;letter-spacing:.06em}
+.tabs button.on{background:linear-gradient(#ffe9a8,#b8862f);color:#241505}
+.stage{perspective:1400px;display:flex;align-items:center;justify-content:center;gap:18px}
+.rolodex{width:min(760px,92vw);background:linear-gradient(145deg,#5a3a18,#211105 55%,#6b451d);border:3px solid #d8b36a;border-radius:28px;padding:22px;box-shadow:0 35px 80px #000d,inset 0 2px #ffe9a8}
+.card{background:linear-gradient(#fffdf6,#f3ead8);color:#112F23;border-radius:16px;min-height:330px;padding:34px 42px;text-align:left;position:relative;box-shadow:inset 0 0 0 2px #d9c9a3,0 12px 30px #0008;transform-origin:top center}
+.card.flip{animation:flip .65s ease}
+@keyframes flip{0%{transform:rotateX(0)}45%{transform:rotateX(-88deg) translateY(-18px)}55%{transform:rotateX(88deg)}100%{transform:rotateX(0)}}
+.card:before,.card:after{content:"";position:absolute;top:14px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe9a8,#8a6420);box-shadow:inset 0 2px 4px #000}
+.card:before{left:28px}.card:after{right:28px}
+.cat{color:#4B7637;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+.name{font-size:clamp(34px,6vw,58px);margin:12px 0 4px;line-height:1.05}
+.co{font-size:clamp(20px,3vw,28px);color:#4B7637;font-weight:800}.desc{font-size:19px;margin:10px 0 24px}
+.contact{font-size:clamp(20px,3vw,28px);font-weight:800;line-height:1.45}.contact a{color:#112F23}
+.qr{position:absolute;right:38px;bottom:32px;background:#fff;padding:10px;border-radius:10px;text-align:center;font-size:12px;font-weight:800}
+.qr canvas{width:150px;height:150px;display:block}
+.knob{width:112px;height:112px;border-radius:50%;font-size:15px;background:radial-gradient(circle at 35% 30%,#fff2b8,#d8a94e 38%,#7a5214 72%,#3a2606);color:#241505;box-shadow:0 18px 35px #000c,inset 0 3px 8px #fff9;transition:transform .65s}
+.knob:active{transform:rotate(72deg) scale(.96)}
+.count{margin-top:14px;font-weight:800;text-shadow:0 2px 8px #000}
+footer{bottom:10px;padding:8px 16px;text-align:center;font-size:11px;color:#333}
+@media(max-width:700px){header{gap:8px;padding:8px}header img{width:58px;height:58px}header .moving{display:none}header canvas{width:58px;height:58px}main{padding-top:135px}.stage{flex-direction:column}.qr{position:static;width:max-content;margin-top:18px}.card{padding:30px 24px}}
+</style></head><body>
+<header><img src="peter.png" alt="Peter Veri"><div><h1>PETER VERI</h1><div class="sub">REALTOR® · Pemberton Holmes Ltd.</div><div class="phone">250-920-6850</div><div>peterveri@gmail.com · peterveri.com</div></div>
+<div class="moving">Let’s get your property <b>MOVING</b></div>
+<div class="review"><canvas id="pqr"></canvas><br>Scan to Review Peter Here</div></header>
+<main><h2>Need some help…?</h2><div class="tabs" id="tabs"></div>
+<div class="stage"><button class="knob" id="prev">◀<br>TURN<br>BACK</button>
+<div class="rolodex"><div class="card" id="card"></div></div>
+<button class="knob" id="next">TURN<br>▶<br>NEXT</button></div>
+<div class="count" id="count"></div></main>
+<footer>This communication does not constitute an endorsement. No referral fees paid.<br>This communication is not intended to induce a breach of an existing agency relationship.</footer>
+<script>
+const C=[
+["Mortgage Brokers","Duncan Gardiner","Great Pacific Mortgage & Investments","Mortgages, equity and complex files","250-361-4775","info@greatpacificmortgage.com","https://greatpacificmortgage.com"],
+["Mortgage Brokers","Jodie Kristian","DLC Modern Mortgage Group","Mortgage Specialist — Victoria / Saanich","250-885-5738","jodie@modernmortgagegroup.ca","https://jodiesmortgages.ca"],
+["Mortgage Brokers","Callum Greig","Prime Mortgage Works","Owner / Mortgage Broker — Victoria","250-708-2063","callum@primemortgageworks.com","https://primemortgageworks.com"],
+["Lawyers / Notary","Natalia M. Velletta","Velletta Pedersen Christie Lawyers","Conveyancing — 931 Fort St., Victoria","250-383-9104","stephanie@victorialaw.ca","https://victorialaw.ca"],
+["Lawyers / Notary","Sabrina Hanousek","Notaries on Douglas","Notary Public — 2420 Douglas St.","250-382-8880","sabrina@notariesondouglas.com","https://notariesondouglas.com"],
+["Lawyers / Notary","Andrea DeMeo","Mullin DeMeo Wirk","Real estate lawyer — 1626 Garnet Rd.","250-477-3327 (firm)","lawyers@mdlawcorp.com","https://realestatelawvictoria.com"],
+["Home Inspectors","Martin Kent","Fairhome Building Inspections","Licensed home inspector — Victoria","250-661-7363","martin@building-inspection.ca","https://building-inspection.ca/index.html"],
+["Home Inspectors","Marty Erletz","Pillar To Post Home Inspectors","Greater Victoria & Southern Gulf Islands","250-385-4000","erletzteam@pillartopost.com","https://pillartopost.com"],
+["Home Inspectors","Homeguard","Homeguard Building Inspections","Home inspections — Victoria / Saanich","250-920-8676","homeguard2005@gmail.com","mailto:homeguard2005@gmail.com"],
+["Pipe / Drain Inspection","Drainscope","The Drainage Solution Company","Camera inspection, drainage, hydro-flush","250-590-1535","service@drainscope.com","https://drainscope.com"],
+["Pipe / Drain Inspection","Thunderbird Plumbing","Plumbing — Greater Victoria","Plumbing, drains and hot-water tanks","778-486-3485","info@thunderbirdplumbing.ca","https://www.thunderbirdplumbing.ca/"],
+["Pipe / Drain Inspection","Royal Rooter","Royal Rooter Plumbing & Drain Cleaning","HD camera, trenchless pipe replacement","250-480-4806","royalrooterplumbing@gmail.com","mailto:royalrooterplumbing@gmail.com"],
+["Roofers","Aerial Roofing Ltd","Roofing contractors — Victoria, BC","Residential & commercial, repairs, re-roofing","250-474-1519","aerial@telus.net","https://www.aerial-roofing.ca/"],
+["Roofers","High Definition Roofing","Roofing contractors — Victoria","Residential & commercial, repairs","250-208-8866","office@highdefinitionroofingltd.com","https://highdefinitionroofingltd.com/"],
+["Roofers","Vintage Roofing Ltd.","Roofing since 1989 — 962 Yates St.","Re-roofing, repairs and inspections","250-888-5858","","https://vintageroofing.ca"]];
+let i=0;const card=document.getElementById('card'),tabs=document.getElementById('tabs');
+[...new Set(C.map(x=>x[0]))].forEach(cat=>{let b=document.createElement('button');b.textContent=cat;b.onclick=()=>show(C.findIndex(x=>x[0]==cat));tabs.append(b)});
+function show(n){i=(n+C.length)%C.length;let c=C[i];card.classList.remove('flip');void card.offsetWidth;card.classList.add('flip');
+setTimeout(()=>{card.innerHTML=`<div class="cat">${c[0]}</div><div class="name">${c[1]}</div><div class="co">${c[2]}</div><div class="desc">${c[3]}</div><div class="contact"><a href="tel:${c[4].replace(/[^0-9]/g,'')}">${c[4]}</a>${c[5]?`<br><a href="mailto:${c[5]}">${c[5]}</a>`:''}</div><div class="qr"><canvas id="qr"></canvas>Scan</div>`;
+QRCode.toCanvas(document.getElementById('qr'),c[6],{width:300,margin:2});
+document.getElementById('count').textContent=(i+1)+' of '+C.length+' — turn the brass knob';
+[...tabs.children].forEach(b=>b.classList.toggle('on',b.textContent==c[0]))},300)}
+document.getElementById('next').onclick=()=>show(i+1);document.getElementById('prev').onclick=()=>show(i-1);
+addEventListener('keydown',e=>{if(e.key=='ArrowRight')show(i+1);if(e.key=='ArrowLeft')show(i-1)});
+let x;addEventListener('touchstart',e=>x=e.touches[0].clientX);addEventListener('touchend',e=>{let d=e.changedTouches[0].clientX-x;if(Math.abs(d)>60)show(i+(d<0?1:-1))});
+QRCode.toCanvas(document.getElementById('pqr'),'https://peterveri.com/review',{width:220,margin:2});show(0);
+</script></body></html>
