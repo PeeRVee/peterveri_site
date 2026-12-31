@@ -48,12 +48,44 @@ footer{bottom:10px;padding:8px 16px;text-align:center;font-size:11px;color:#333}
 @media(max-width:1100px){.stage{flex-wrap:wrap}.rolodex{order:-1;flex-basis:min(760px,94vw)}.knob{width:88px;height:88px}}
 @media(max-width:700px){.index{left:-2px;right:-2px;gap:4px}.index button{font-size:9px;letter-spacing:0;padding:8px 0 12px}}
 @media(max-width:400px){header .mail{display:none}header h1{font-size:19px}header .phone{font-size:21px}header img{width:44px;height:44px}header .review img{width:44px;height:44px}header .sub{font-size:11px;white-space:normal}main{padding-top:140px}}
+
+/* Designer balance pass Dec 31: one centred column, equal knobs, quiet hierarchy */
+:root{--col:min(980px,94vw);--gold:#d8b36a;--cream:rgba(238,231,216,.96)}
+body{background-position:center 38%}
+body:before{background:radial-gradient(ellipse at 50% 42%,#0002,#000a 78%),linear-gradient(#0008,#0002 32%,#000b)}
+header,footer{width:var(--col);border:1px solid #d8b36a99}
+header{top:12px;display:grid;grid-template-columns:96px minmax(300px,1fr) minmax(190px,.72fr) 118px;align-items:center;gap:20px;padding:14px 24px;border-radius:20px}
+header img{width:96px;height:96px;border:3px solid var(--gold);box-shadow:0 8px 22px #0006}
+header h1{font-size:40px;line-height:1.02;letter-spacing:.16em}
+header .sub{margin-top:3px;font-size:16px}header .phone{margin-top:2px;font-size:38px;letter-spacing:.01em}
+header .mail{margin-top:2px;font-size:15px}
+header .moving{margin:0;text-align:center;font-size:21px;line-height:1.35;padding:0 8px;border-left:1px solid #112F2326;border-right:1px solid #112F2326}
+header .moving b{display:block;font-size:25px;letter-spacing:.06em}
+header .review{font-size:12px;line-height:1.25}header .review img{width:84px;height:84px;padding:5px;border:1px solid #112F2322}
+main{padding:178px 0 104px;width:var(--col);margin:0 auto}
+.helpdesk{margin:0 auto 14px;padding:10px 58px;font-size:36px;letter-spacing:.34em}
+.host{max-width:760px;margin:0 auto 34px;font-size:19px;line-height:1.45}
+.host b{display:block;margin-bottom:2px;font-size:12px;letter-spacing:.24em}
+.stage{display:grid;grid-template-columns:104px 1fr 104px;align-items:center;gap:16px}
+.rolodex{width:100%;padding:66px 36px 60px;border-radius:30px}
+.knob{width:104px;height:104px;justify-self:center;font-weight:900;letter-spacing:.08em;line-height:1.25}
+.knob:hover{filter:brightness(1.07)}button:focus-visible,a:focus-visible{outline:3px solid #ffe9a8;outline-offset:3px}
+.index{left:28px;right:28px}.index button{padding-top:10px}
+.card{min-height:318px;padding:36px 44px}
+.name{font-size:50px}.co{font-size:24px}.desc{font-size:18px;margin:8px 0 22px}
+.contact{font-size:24px}.qr{right:40px;bottom:34px;box-shadow:0 6px 18px #0003}
+.count{display:inline-block;margin-top:18px;padding:7px 18px;border:1px solid #d8b36a88;border-radius:999px;background:#120b06aa;font-size:14px;letter-spacing:.04em}
+footer{bottom:12px;padding:9px 18px;border-radius:14px;line-height:1.45}
+@media(max-width:1100px){.stage{grid-template-columns:92px 1fr 92px}.knob{width:92px;height:92px}.rolodex{order:0;flex-basis:auto}}
+@media(max-width:820px){header{grid-template-columns:72px 1fr 96px;gap:12px;padding:12px 16px}header img{width:72px;height:72px}header .moving{display:none}header h1{font-size:30px}header .phone{font-size:30px}header .sub{font-size:13px}header .mail{font-size:13px}header .review img{width:68px;height:68px}main{padding-top:154px}.stage{grid-template-columns:1fr 1fr;grid-template-areas:'rolo rolo' 'back next'} .rolodex{grid-area:rolo}.knob{width:84px;height:84px}#prev{grid-area:back;justify-self:end}#next{grid-area:next;justify-self:start}.helpdesk{font-size:28px;padding:9px 42px}.host{font-size:17px;margin-bottom:30px}}
+@media(max-width:520px){header{grid-template-columns:56px 1fr 76px;gap:9px;padding:10px 12px}header img{width:56px;height:56px;border-width:2px}header h1{font-size:23px;letter-spacing:.1em}header .phone{font-size:23px}header .sub{font-size:11px;white-space:normal}header .mail{display:none}header .review{font-size:10px}header .review img{width:54px;height:54px}main{padding-top:132px;padding-bottom:118px}.helpdesk{font-size:23px;letter-spacing:.26em;padding:8px 34px}.host{font-size:15px}.rolodex{padding:58px 16px 54px;border-radius:24px}.index{left:10px;right:10px}.card{min-height:0;padding:30px 22px}.name{font-size:34px}.co{font-size:20px}.contact{font-size:20px}.qr{position:static;margin-top:18px}.knob{width:76px;height:76px;font-size:13px}footer{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.card.flip{animation:none}.knob,.index button{transition:none}}
 </style></head><body>
 <header><img src="peter.png" alt="Peter Veri"><div><h1>PETER VERI</h1><div class="sub">REALTOR® · Pemberton Holmes Ltd.</div><div class="phone">250-920-6850</div><div class="mail">peterveri@gmail.com · peterveri.com</div></div>
 <div class="moving">Let’s get your property <b>MOVING</b></div>
 <div class="review"><a href="https://peterveri.com/review" target="_blank" rel="noopener" title="Review Peter Veri"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQgAAAEIAQAAAACLjVdSAAABEElEQVR42u1Zyw7DMAxC+/9/Zo8aTLdD76NZ1VVWTggDccCrhXtH9w4c6/X5eQOnKh+4Wv+0AwJt0BAUrjbiIXa8Hx6YuFqMB6dLGN1TzQ81SlZ79YNf+NTqx/pL/mr9xdYL/Z/KfXjIXRjaIYZU4jFBjGO5CM8t9ReRRESZbFuqHyIErB+mSanfwuFUhLGkVvpLZFOd6nr7Rd0hZbWMNOd12ldMkup+gSyWWIRa8bB8ZIafpunMHxZR2G6BWj3NVonEXps/HNcdxDaaFJ9vd1IWh7ve+UeYLtZleudjE0VAdvMj5qfMmRC67xu4w6Htner7hvMFTC8/Rjp2JhSRpNdfmPd02za1+eO+3793/KwnwC0eznQmVcMAAAAASUVORK5CYII=" alt="QR code — review Peter Veri"></a><br>Scan to Review Peter Here</div></header>
-<main><div class="host" id="host"></div>
-<div class="helpdesk">HELP DESK</div>
+<main><div class="helpdesk">HELP DESK</div>
+<div class="host" id="host"></div>
 <div class="stage"><button class="knob" id="prev">◀<br>TURN<br>BACK</button>
 <div class="rolodex"><nav class="index" id="tabs" aria-label="Rolodex index"></nav><div class="peek top1" id="peek2"></div><div class="peek top2" id="peek1"></div><div class="card" id="card"></div><div class="peek bot" id="peekNext"></div></div>
 <button class="knob" id="next">TURN<br>▶<br>NEXT</button></div>
